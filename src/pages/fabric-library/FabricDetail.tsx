@@ -412,7 +412,7 @@ export default function FabricDetail() {
         open={deleteOpen}
         title={t('admin.fabricLibrary.deleteTitle', { defaultValue: 'Delete fabric' })}
         message={t('admin.fabricLibrary.deleteMsg', {
-          defaultValue: "Delete {{name}}? Its colours are removed too. This can't be undone.",
+          defaultValue: "Delete {{name}}? Its colours and stock are removed too. This can't be undone.",
           name: fabric.name,
         })}
         confirmLabel={t('admin.fabricLibrary.delete', { defaultValue: 'Delete' })}
