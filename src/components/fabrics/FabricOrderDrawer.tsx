@@ -121,19 +121,20 @@ export default function FabricOrderDrawer({
       footer={
         canEdit && isOpen ? (
           <div className="flex items-center justify-end gap-2">
-            <MoreMenu
-              items={[
-                // Nothing received yet → Cancel covers it.
-                ...(order.fabricColourId != null && order.receivedQuantity > 0
-                  ? [{ label: t('admin.fabricOrders.closeShort', { defaultValue: 'Close short' }), onSelect: () => onCloseShort(order) }]
-                  : []),
-                {
-                  label: t('admin.fabricOrders.cancelTitle', { defaultValue: 'Cancel order' }),
-                  destructive: true,
-                  onSelect: () => onCancel(order),
-                },
-              ]}
-            />
+            {/* Nothing received yet → Cancel covers it. */}
+            {order.fabricColourId != null && order.receivedQuantity > 0 && (
+              <MoreMenu
+                items={[{ label: t('admin.fabricOrders.closeShort', { defaultValue: 'Close short' }), onSelect: () => onCloseShort(order) }]}
+              />
+            )}
+            <Button
+              size="sm"
+              variant="outline"
+              className="text-[var(--color-destructive)]"
+              onClick={() => onCancel(order)}
+            >
+              {t('admin.fabricOrders.cancelTitle', { defaultValue: 'Cancel order' })}
+            </Button>
             <Button size="sm" variant="outline" onClick={() => onEdit(order)}>
               {order.fabricColourId == null
                 ? t('admin.fabricOrders.linkFabric', { defaultValue: 'Link fabric' })

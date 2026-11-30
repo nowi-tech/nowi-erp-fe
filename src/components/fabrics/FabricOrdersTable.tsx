@@ -5,6 +5,7 @@ import { cn } from '@/lib/utils';
 import ReceiveOrderDialog from './ReceiveOrderDialog';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { useToast } from '@/components/ui/toast';
@@ -153,7 +154,35 @@ export default function FabricOrdersTable({ orders, fabrics, showFabric, canEdit
                       o.isOverdue ? 'font-semibold text-[var(--color-destructive)]' : ''
                     }`}
                   >
-                    {o.expectedDate ? new Date(o.expectedDate).toLocaleDateString() : '—'}
+                    {canEdit && isOpen ? (
+                      <Input
+                        type="date"
+                        aria-label={t('admin.fabricOrders.due', { defaultValue: 'Due' })}
+                        value={o.expectedDate ?? ''}
+                        onClick={(e) => e.currentTarget.showPicker?.()}
+                        // Typing would save every half-typed date, so the picker is the only way in.
+                        onKeyDown={(e) => {
+                          if (e.key === 'Tab' || e.key === 'Escape') return;
+                          e.preventDefault();
+                          if (e.key === 'Enter' || e.key === ' ') e.currentTarget.showPicker?.();
+                        }}
+                        onChange={(e) => {
+                          const expectedDate = e.target.value;
+                          if (!expectedDate || expectedDate === o.expectedDate) return;
+                          // A placed order needs a vendor too — ask for it first.
+                          if (o.status !== 'need_to_order' && !o.vendor) {
+                            setEditing({ ...o, expectedDate });
+                            return;
+                          }
+                          void run(updateFabricOrder(o.id, { expectedDate }));
+                        }}
+                        className={cn('h-9 w-[7.5rem] rounded-md px-2 text-[13px]', o.isOverdue && 'font-semibold text-[var(--color-destructive)]')}
+                      />
+                    ) : o.expectedDate ? (
+                      new Date(o.expectedDate).toLocaleDateString()
+                    ) : (
+                      '—'
+                    )}
                   </td>
                   <td className="px-3 py-2.5">
                     {canEdit && isOpen && o.fabricColourId != null ? (
@@ -168,7 +197,7 @@ export default function FabricOrdersTable({ orders, fabrics, showFabric, canEdit
                           }
                           void run(updateFabricOrder(o.id, { status }));
                         }}
-                        className="h-9 w-36 rounded-md px-2 text-[13px]"
+                        className="h-9 w-[7.75rem] rounded-md px-2 text-[13px]"
                       >
                         {SETTABLE_ORDER_STATUSES.map((s) => (
                           <option key={s} value={s}>
