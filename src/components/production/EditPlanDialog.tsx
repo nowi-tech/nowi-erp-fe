@@ -7,9 +7,11 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useToast } from '@/components/ui/toast';
 import QtyTable from '@/components/production/QtyTable';
+import SizePills from '@/components/production/SizePills';
 import BrandLotFields, { EMPTY_BRAND_LOT, type BrandLotValue } from '@/components/production/BrandLotFields';
 import { getLot, updateBatch, type ProductionBatch } from '@/api/production';
 import { apiErrorMessage, apiErrorStatus } from '@/api/apiClient';
+import { SIZE_PRESETS, bySize, sizeKey, sizeSku } from '@/lib/sizes';
 
 /** A Pipeline lot's plan: planned pieces per size and the remark; a brand lot also its brand, colour, style code and image. */
 export default function EditPlanDialog({
@@ -29,6 +31,8 @@ export default function EditPlanDialog({
   const { t } = useTranslation();
   const toast = useToast();
   const [qty, setQty] = useState<Record<string, number>>({});
+  // Sizes switched on or off by hand; the rest follow the lot.
+  const [picked, setPicked] = useState<Record<string, boolean>>({});
   const [notes, setNotes] = useState('');
   const [busy, setBusy] = useState(false);
   const [brandLot, setBrandLot] = useState<BrandLotValue>(EMPTY_BRAND_LOT);
@@ -40,6 +44,7 @@ export default function EditPlanDialog({
   useEffect(() => {
     if (!open || !lot) return;
     setQty(Object.fromEntries(lot.sizes.map((s) => [s.sku, s.qtyPlanned])));
+    setPicked({});
     setNotes(lot.notes ?? '');
     setBrandLot({ brandId: lot.brandId ?? '', colourId: lot.colourId ?? '', imagePath: '' });
     setCode(lot.externalSku ?? '');
@@ -49,7 +54,18 @@ export default function EditPlanDialog({
 
   if (!lot) return null;
   const base = fresh ?? lot;
-  const total = Object.values(qty).reduce((a, b) => a + b, 0);
+  const has = (size: string) => base.sizes.some((s) => sizeKey(s.size) === sizeKey(size));
+  const isOn = (size: string) => picked[sizeKey(size)] ?? has(size);
+  const skuBase = base.externalSku ?? base.styleRef ?? base.styleKey ?? base.batchNo;
+  const pills = [
+    ...base.sizes.map((s) => s.size),
+    ...SIZE_PRESETS.filter((s) => !has(s)),
+  ].map((size) => ({ size })).sort(bySize).map((p) => p.size);
+  const rows = [
+    ...base.sizes.filter((s) => isOn(s.size)).map((s) => ({ sku: s.sku, size: s.size })),
+    ...SIZE_PRESETS.filter((s) => !has(s) && isOn(s)).map((s) => ({ sku: sizeSku(base.sizes, skuBase, s), size: s })),
+  ].sort(bySize);
+  const total = rows.reduce((n, r) => n + (qty[r.sku] ?? 0), 0);
   const isBrandLot = base.origin === 'external' && base.status === 'planning';
   const brandLotReady = !isBrandLot || (brandLot.brandId !== '' && brandLot.colourId !== '' && code.trim() !== '');
   // Brand-lot SKUs are `{style code}-{size}`; the server renames them with the code.
@@ -69,7 +85,7 @@ export default function EditPlanDialog({
     setBusy(true);
     try {
       const updated = await updateBatch(base.id, {
-        items: base.sizes.map((s) => ({ sku: s.sku, size: s.size, qtyPlanned: qty[s.sku] ?? 0 })),
+        items: rows.map((r) => ({ ...r, qtyPlanned: qty[r.sku] ?? 0 })),
         notes,
         ...identity(),
         // What the dialog is working from — the server refuses the save if the lot has moved on.
@@ -83,14 +99,15 @@ export default function EditPlanDialog({
       if (latest?.status === 'planning') {
         // Untouched sizes take the latest figures; only what was typed is kept.
         const was = new Map(base.sizes.map((z) => [z.sku, z.qtyPlanned]));
-        setQty((prev) =>
-          Object.fromEntries(
+        setQty((prev) => ({
+          ...prev,
+          ...Object.fromEntries(
             latest.sizes.map((z) => {
               const typed = prev[z.sku];
               return [z.sku, typed == null || typed === was.get(z.sku) ? z.qtyPlanned : typed];
             }),
           ),
-        );
+        }));
         setNotes((n) => (n.trim() === (base.notes ?? '') ? latest.notes ?? '' : n));
         setFresh(latest);
         toast.show(
@@ -158,8 +175,17 @@ export default function EditPlanDialog({
         </div>
       )}
 
+      <div className="mb-3">
+        <Label>{t('admin.production.sizes', { defaultValue: 'Sizes' })}</Label>
+        <SizePills
+          sizes={pills}
+          isOn={isOn}
+          onToggle={(s) => setPicked((p) => ({ ...p, [sizeKey(s)]: !isOn(s) }))}
+        />
+      </div>
+
       <QtyTable
-        rows={base.sizes.map((s) => ({ key: s.sku, size: s.size, sku: shownSku(s), qty: qty[s.sku] ?? 0 }))}
+        rows={rows.map((s) => ({ key: s.sku, size: s.size, sku: shownSku(s), qty: qty[s.sku] ?? 0 }))}
         onQty={(sku, raw) =>
           setQty((p) => ({ ...p, [sku]: Math.max(0, Number.parseInt(raw, 10) || 0) }))
         }

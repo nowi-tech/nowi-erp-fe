@@ -7,6 +7,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Combobox, type ComboboxOption } from '@/components/ui/combobox';
 import QtyTable from '@/components/production/QtyTable';
+import SizePills from '@/components/production/SizePills';
 import { useToast } from '@/components/ui/toast';
 import { useDebounced } from '@/lib/useDebounced';
 import {
@@ -22,11 +23,9 @@ import { listFabrics } from '@/api/styles';
 import BrandLotFields, { EMPTY_BRAND_LOT, type BrandLotValue } from '@/components/production/BrandLotFields';
 import ProductionTypeToggle from '@/components/production/ProductionTypeToggle';
 import type { Fabric } from '@/api/types';
+import { SIZE_PRESETS, bySize, sizeKey, sizeSku } from '@/lib/sizes';
 
 type Mode = 'existing' | 'external';
-
-/** Common apparel size presets for external entries — one alpha row, one numeric. */
-const SIZE_PRESETS = ['XS', 'S', 'M', 'L', 'XL', 'XXL', '3XL', '4XL', '26', '28', '30', '32', '34', '36', '38', '40'];
 
 interface ExistingSel {
   /** EasyEcom style key — the batch's real identity. Always present. */
@@ -234,12 +233,22 @@ export default function StartProductionIntakeDialog({
   // typing quantities doesn't orphan them. The SKU is derived only at submit.
   const extSku = (size: string) => `${externalSku.trim()}-${size}`;
 
+  // Picked sizes the style doesn't list yet; quantity keyed by size, like external.
+  const addableSizes = useMemo(() => {
+    const listed = new Set(sel?.sizes.map((z) => sizeKey(z.size)));
+    return SIZE_PRESETS.filter((s) => !listed.has(sizeKey(s)));
+  }, [sel]);
+  const addedSizes = sel && sel.sizes.length > 0 ? extActiveSizes.map((s) => ({ size: s, sku: sizeSku(sel.sizes, sel.styleRef ?? sel.styleKey, s) })) : [];
+
   const total = useMemo(() => {
     if (mode === 'existing') {
       if (!sel) return 0;
       // No resolved sizes → the manual size-picker (qty keyed by size, like external).
       if (sel.sizes.length === 0) return extActiveSizes.reduce((a, s) => a + (qty[s] ?? 0), 0);
-      return sel.sizes.reduce((a, z) => a + (qty[z.sku] ?? 0), 0);
+      return (
+        sel.sizes.reduce((a, z) => a + (qty[z.sku] ?? 0), 0) +
+        extActiveSizes.reduce((a, s) => a + (qty[s] ?? 0), 0)
+      );
     }
     return extActiveSizes.reduce((a, s) => a + (qty[s] ?? 0), 0);
   }, [mode, sel, qty, extActiveSizes]);
@@ -270,9 +279,10 @@ export default function StartProductionIntakeDialog({
       if (!sel) return null;
       const items =
         sel.sizes.length > 0
-          ? sel.sizes
-              .filter((z) => (qty[z.sku] ?? 0) > 0)
-              .map((z) => ({ sku: z.sku, size: z.size, qtyPlanned: qty[z.sku] ?? 0 }))
+          ? [
+              ...sel.sizes.map((z) => ({ sku: z.sku, size: z.size, qtyPlanned: qty[z.sku] ?? 0 })),
+              ...addedSizes.map((z) => ({ ...z, qtyPlanned: qty[z.size] ?? 0 })),
+            ].filter((z) => z.qtyPlanned > 0)
           : // No resolved sizes → manually-picked; SKU follows the ERP form
             // `<styleId>-<size>` so the BE persists them to `skus` (create()).
             extActiveSizes
@@ -445,18 +455,29 @@ export default function StartProductionIntakeDialog({
               )}
 
               {sel.sizes.length > 0 ? (
-                <QtyTable
-                  showInFlight={!isAlt}
-                  qtyLabel={qtyLabel}
-                  rows={sel.sizes.map((z) => ({
-                    key: z.sku,
-                    size: z.size,
-                    sku: z.sku,
-                    inFlight: z.inFlightQty,
-                    qty: qty[z.sku] ?? 0,
-                  }))}
-                  onQty={setQtyFor}
-                />
+                <>
+                  <QtyTable
+                    showInFlight={!isAlt}
+                    qtyLabel={qtyLabel}
+                    rows={[
+                      ...sel.sizes.map((z) => ({
+                        key: z.sku,
+                        size: z.size,
+                        sku: z.sku,
+                        inFlight: z.inFlightQty,
+                        qty: qty[z.sku] ?? 0,
+                      })),
+                      ...addedSizes.map((z) => ({ key: z.size, ...z, inFlight: 0, qty: qty[z.size] ?? 0 })),
+                    ].sort(bySize)}
+                    onQty={setQtyFor}
+                  />
+                  {!isAlt && addableSizes.length > 0 && (
+                    <div>
+                      <Label>{t('admin.production.addSize', { defaultValue: 'Add size' })}</Label>
+                      <SizePills sizes={addableSizes} isOn={(s) => !!extSizes[s]} onToggle={toggleExtSize} />
+                    </div>
+                  )}
+                </>
               ) : (
                 // Style not yet on EasyEcom (no resolved sizes) → pick sizes manually.
                 // The chosen sizes persist to `skus` on produce, so it auto-resolves next time.
@@ -467,22 +488,7 @@ export default function StartProductionIntakeDialog({
                         defaultValue: 'Pick sizes — not yet on EasyEcom',
                       })}
                     </Label>
-                    <div className="flex flex-wrap gap-1.5">
-                      {SIZE_PRESETS.map((s) => (
-                        <button
-                          key={s}
-                          type="button"
-                          onClick={() => toggleExtSize(s)}
-                          className={`rounded-full px-3 py-1 text-xs font-semibold transition ${
-                            extSizes[s]
-                              ? 'bg-[var(--color-primary)] text-white'
-                              : 'bg-[var(--color-surface-2)] text-[var(--color-muted-foreground)] hover:text-[var(--color-foreground)]'
-                          }`}
-                        >
-                          {s}
-                        </button>
-                      ))}
-                    </div>
+                    <SizePills sizes={SIZE_PRESETS} isOn={(s) => !!extSizes[s]} onToggle={toggleExtSize} />
                   </div>
                   {extActiveSizes.length > 0 && (
                     <QtyTable
@@ -538,22 +544,7 @@ export default function StartProductionIntakeDialog({
                 ? t('admin.alteration.sizes', { defaultValue: 'Sizes' })
                 : t('admin.production.intake.sizes', { defaultValue: 'Sizes to make' })}
             </Label>
-            <div className="flex flex-wrap gap-1.5">
-              {SIZE_PRESETS.map((s) => (
-                <button
-                  key={s}
-                  type="button"
-                  onClick={() => toggleExtSize(s)}
-                  className={`rounded-full px-3 py-1 text-xs font-semibold transition ${
-                    extSizes[s]
-                      ? 'bg-[var(--color-primary)] text-white'
-                      : 'bg-[var(--color-surface-2)] text-[var(--color-muted-foreground)] hover:text-[var(--color-foreground)]'
-                  }`}
-                >
-                  {s}
-                </button>
-              ))}
-            </div>
+            <SizePills sizes={SIZE_PRESETS} isOn={(s) => !!extSizes[s]} onToggle={toggleExtSize} />
           </div>
 
           {extActiveSizes.length > 0 && (
