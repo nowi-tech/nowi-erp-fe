@@ -276,6 +276,10 @@ export default function FabricOrdersTable({ orders, fabrics, showFabric, canEdit
               })
             : t('admin.fabricOrders.cancelMsg', { defaultValue: 'Cancel this order? It stays in the history.' })
         }
+        confirmLabel={
+          confirm?.kind === 'cancel' ? t('admin.fabricOrders.cancelTitle', { defaultValue: 'Cancel order' }) : undefined
+        }
+        cancelLabel={confirm?.kind === 'cancel' ? t('admin.fabricOrders.keep', { defaultValue: 'Keep order' }) : undefined}
         destructive={confirm?.kind === 'cancel'}
         onCancel={() => setConfirm(null)}
         onConfirm={() => {
