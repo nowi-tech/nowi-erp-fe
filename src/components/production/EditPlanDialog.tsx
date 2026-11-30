@@ -58,7 +58,8 @@ export default function EditPlanDialog({
   const isOn = (size: string) => picked[sizeKey(size)] ?? has(size);
   const skuBase = base.externalSku ?? base.styleRef ?? base.styleKey ?? base.batchNo;
   const pills = [
-    ...base.sizes.map((s) => s.size),
+    // Several SKUs can share one size label; they get one button.
+    ...new Map(base.sizes.map((s) => [sizeKey(s.size), s.size])).values(),
     ...SIZE_PRESETS.filter((s) => !has(s)),
   ].map((size) => ({ size })).sort(bySize).map((p) => p.size);
   const rows = [
