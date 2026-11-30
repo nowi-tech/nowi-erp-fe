@@ -19,7 +19,7 @@ export default function SizePills({
           className={`rounded-full px-3 py-1 text-xs font-semibold transition ${
             isOn(s)
               ? 'bg-[var(--color-primary)] text-white'
-              : 'bg-[var(--color-surface-2)] text-[var(--color-muted-foreground)] hover:text-[var(--color-foreground)]'
+              : 'bg-[var(--color-surface-2)] text-[var(--color-foreground)] hover:text-[var(--color-primary)]'
           }`}
         >
           {s}
