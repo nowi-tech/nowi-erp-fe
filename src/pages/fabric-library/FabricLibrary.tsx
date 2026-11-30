@@ -41,14 +41,13 @@ import {
 import { cn } from '@/lib/utils';
 
 // Set by the KPI tiles; order questions (overdue, need to order…) live on the Fabric orders page.
-type Chip = 'in_stock' | 'running_out' | 'short' | 'out_of_stock' | 'check';
+type Chip = 'in_stock' | 'running_out' | 'short' | 'out_of_stock';
 
 const CHIP_LABEL: Record<Chip, string> = {
   in_stock: 'In stock',
   running_out: 'Running out',
   short: 'Short for lots',
   out_of_stock: 'Out of stock',
-  check: 'Check stock',
 };
 
 const CHIP_MATCH: Record<Chip, (c: FabricColour) => boolean> = {
@@ -56,7 +55,6 @@ const CHIP_MATCH: Record<Chip, (c: FabricColour) => boolean> = {
   short: isShortForLots,
   running_out: isRunningOut,
   out_of_stock: (c) => (c.availableQuantity ?? 0) <= 0,
-  check: (c) => (c.needsReview ?? 0) > 0,
 };
 
 
@@ -170,7 +168,6 @@ export default function FabricLibrary() {
     short: 'danger',
     out_of_stock: 'danger',
     running_out: 'warning',
-    check: 'warning',
   };
   // Coloured only when there's something to act on — a red tile always means "look here".
   const tile = (k: Exclude<Chip, 'in_stock'>, label: string) => (
@@ -343,7 +340,7 @@ export default function FabricLibrary() {
         </div>
       </header>
 
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {tile('short', t('admin.fabricLibrary.kpi.short', { defaultValue: 'Short for lots' }))}
         {tile('running_out', t('admin.fabricLibrary.kpi.runningOut', { defaultValue: 'Running out' }))}
         {tile('out_of_stock', t('admin.fabricLibrary.kpi.outOfStock', { defaultValue: 'Out of stock' }))}
@@ -354,7 +351,6 @@ export default function FabricLibrary() {
           to="/fabric-orders?chip=overdue"
           className="p-4"
         />
-        {tile('check', t('admin.fabricLibrary.kpi.check', { defaultValue: 'Check stock' }))}
       </div>
 
       <div className="flex flex-wrap items-center gap-2">

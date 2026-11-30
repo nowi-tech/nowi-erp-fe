@@ -30,9 +30,9 @@ const CHIP_LABEL: Record<Chip, string> = {
   closed: 'Closed',
 };
 
-/** Expected in the next 7 days and not already late. */
+/** Expected in the next 7 days, not already late and not paused. */
 function dueThisWeek(o: FabricOrder): boolean {
-  if (!o.expectedDate || o.isOverdue || !OPEN_ORDER_STATUSES.includes(o.status)) return false;
+  if (!o.expectedDate || o.isOverdue || o.status === 'on_hold' || !OPEN_ORDER_STATUSES.includes(o.status)) return false;
   const weekOut = new Date();
   weekOut.setDate(weekOut.getDate() + 7);
   return o.expectedDate <= localISO(weekOut);
