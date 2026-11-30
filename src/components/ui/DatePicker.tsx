@@ -81,7 +81,7 @@ function fmtShort(d: Date): string {
 }
 
 interface Props {
-  /** Current committed date — a LOCAL `YYYY-MM-DD` string. */
+  /** Current committed date — a LOCAL `YYYY-MM-DD` string; '' shows "—". */
   value: string;
   /** Commit a new date — a LOCAL `YYYY-MM-DD` string. */
   onChange: (date: string) => void;
@@ -92,7 +92,10 @@ interface Props {
   /** Optional muted prefix shown before the date on the trigger (e.g. "As of")
    *  so it reads as a labelled FILTER, not a bare date. */
   label?: string;
+  /** Calendar only: no presets or footer, any future day, and a pick saves at once. */
+  instant?: boolean;
   className?: string;
+  triggerClassName?: string;
 }
 
 export function DatePicker({
@@ -101,7 +104,9 @@ export function DatePicker({
   maxDate,
   minDate,
   label,
+  instant,
   className,
+  triggerClassName,
 }: Props) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
@@ -115,18 +120,18 @@ export function DatePicker({
   // Rebuild presets on each open so "today"-relative dates stay current.
   const presets = useMemo(() => buildPresets(t), [t, open]);
   const maxDay = useMemo(
-    () => (maxDate ? fromLocalISO(maxDate) : localToday()),
-    [maxDate],
+    () => (maxDate ? fromLocalISO(maxDate) : instant ? null : localToday()),
+    [maxDate, instant],
   );
   const minDay = useMemo(() => (minDate ? fromLocalISO(minDate) : null), [minDate]);
   /** Out-of-range test shared by the calendar and the preset list, so a preset
    *  can't commit a day the calendar greys out. */
   const outOfRange = useCallback(
-    (d: Date): boolean => d > maxDay || (minDay ? d < minDay : false),
+    (d: Date): boolean => (maxDay ? d > maxDay : false) || (minDay ? d < minDay : false),
     [maxDay, minDay],
   );
 
-  const committed = useMemo(() => fromLocalISO(value), [value]);
+  const committed = useMemo(() => (value ? fromLocalISO(value) : undefined), [value]);
 
   // Which preset (if any) the committed date matches → drives the trigger label
   // ("Yesterday" reads better than "Jun 5").
@@ -135,7 +140,13 @@ export function DatePicker({
     [presets, value],
   );
 
-  const triggerLabel = matchedPreset ? matchedPreset.label : fmtShort(committed);
+  const triggerLabel = !committed
+    ? '—'
+    : instant
+      ? committed.toLocaleDateString()
+      : matchedPreset
+        ? matchedPreset.label
+        : fmtShort(committed);
 
   const openPopover = useCallback(() => {
     setDraft(committed);
@@ -235,6 +246,7 @@ export function DatePicker({
           open
             ? 'border-[var(--color-primary)] ring-1 ring-[var(--color-primary)]'
             : 'border-[var(--color-border)] hover:border-[var(--color-primary)]',
+          triggerClassName,
         )}
       >
         <CalendarDays
@@ -272,7 +284,7 @@ export function DatePicker({
           >
             <div className="flex flex-col sm:flex-row">
               {/* Presets sidebar */}
-              <div className="flex shrink-0 flex-col gap-0.5 border-b border-[var(--color-border)] p-2 sm:w-36 sm:border-b-0 sm:border-r">
+              {!instant && <div className="flex shrink-0 flex-col gap-0.5 border-b border-[var(--color-border)] p-2 sm:w-36 sm:border-b-0 sm:border-r">
                 {presets.map((p) => {
                   const active = draft && toLocalISO(draft) === toLocalISO(p.date);
                   return (
@@ -292,7 +304,7 @@ export function DatePicker({
                     </button>
                   );
                 })}
-              </div>
+              </div>}
 
               {/* Single-month calendar */}
               <div className="p-3">
@@ -301,10 +313,14 @@ export function DatePicker({
                   numberOfMonths={1}
                   selected={draft}
                   onSelect={(d) => {
-                    if (d) setDraft(d);
+                    if (instant) {
+                      // Clicking the chosen day again deselects it (d undefined): just close.
+                      if (d && toLocalISO(d) !== value) onChange(toLocalISO(d));
+                      close();
+                    } else if (d) setDraft(d);
                   }}
                   defaultMonth={defaultMonth}
-                  disabled={minDay ? [{ after: maxDay }, { before: minDay }] : { after: maxDay }}
+                  disabled={[...(maxDay ? [{ after: maxDay }] : []), ...(minDay ? [{ before: minDay }] : [])]}
                   classNames={{
                     // `relative` so the absolutely-positioned nav arrows below
                     // scope to the calendar area — not the whole popover.
@@ -344,7 +360,7 @@ export function DatePicker({
             </div>
 
             {/* Footer — Cancel / Apply */}
-            <div className="flex items-center justify-end gap-2 border-t border-[var(--color-border)] px-3 py-2">
+            {!instant && <div className="flex items-center justify-end gap-2 border-t border-[var(--color-border)] px-3 py-2">
               <Button size="sm" variant="outline" onClick={close}>
                 {t('common.cancel', { defaultValue: 'Cancel' })}
               </Button>
@@ -353,7 +369,7 @@ export function DatePicker({
               <Button size="sm" onClick={apply} disabled={!draft || outOfRange(draft)}>
                 {t('common.apply', { defaultValue: 'Apply' })}
               </Button>
-            </div>
+            </div>}
           </div>,
           document.body,
         )}
