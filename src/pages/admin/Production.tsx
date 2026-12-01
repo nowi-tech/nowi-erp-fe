@@ -228,6 +228,8 @@ export default function Production() {
     setSearchParams,
   ]);
   const [batches, setBatches] = useState<ProductionBatch[]>([]);
+  const batchesRef = useRef(batches);
+  batchesRef.current = batches;
   const [suggestions, setSuggestions] = useState<InventoryStyle[]>([]);
   const [kpis, setKpis] = useState<ProductionKpis | null>(null);
   // Tab chips are FILTER-AWARE and the KPI cards are board-wide, so they cannot
@@ -381,7 +383,8 @@ export default function Production() {
     setError(false);
     setLoadMoreError(false);
     const my = ++reqRef.current;
-    const kpiTicket = ++kpiReqRef.current; // numbered when sent, so a later count refresh wins
+    // Numbered when sent, so a later count refresh wins; Suggested's list carries no counts.
+    const kpiTicket = tab === 'to_start' ? kpiReqRef.current : ++kpiReqRef.current;
     try {
       const d = await fetchPage(0);
       if (reqRef.current !== my) return;
@@ -398,7 +401,7 @@ export default function Production() {
     } finally {
       if (reqRef.current === my) setLoading(false);
     }
-  }, [fetchPage]);
+  }, [fetchPage, tab]);
 
   // Append the next page when the sentinel scrolls into view.
   const loadMoreRef = useRef<() => void>(() => {});
@@ -409,10 +412,13 @@ export default function Production() {
     loadingMoreRef.current = true;
     const my = reqRef.current;
     const edit = editRef.current;
+    let kept = false;
     setLoadMoreError(false);
     fetchPage(loaded)
       .then((d) => {
         if (reqRef.current !== my || editRef.current !== edit) return; // list changed mid-flight
+        kept = true;
+        editRef.current++; // drops a refresh that counted fewer pages
         setSuggestions((prev) => [...prev, ...d.styles]);
         setBatches((prev) => [...prev, ...d.batches]);
         setLoaded((prev) => prev + d.raw);
@@ -426,7 +432,7 @@ export default function Production() {
       .finally(() => {
         loadingMoreRef.current = false;
         // Dropped above: the sentinel won't fire again on its own.
-        if (reqRef.current === my && editRef.current !== edit) loadMoreRef.current();
+        if (!kept && reqRef.current === my && editRef.current !== edit) loadMoreRef.current();
       });
   }, [fetchPage, loading, loaded, total]);
 
@@ -510,13 +516,9 @@ export default function Production() {
             ? updated.status === 'completed'
             : IN_PRODUCTION_STATUSES.includes(updated.status) ||
               (!!debouncedSearch && updated.status === 'completed'); // a search lists completed lots here too
-      let removed = false;
+      const removed = !inTab && batchesRef.current.some((b) => b.id === updated.id);
       setBatches((prev) => {
-        if (!inTab) {
-          const next = prev.filter((b) => b.id !== updated.id);
-          removed = next.length < prev.length;
-          return next;
-        }
+        if (!inTab) return prev.filter((b) => b.id !== updated.id);
         return prev.some((b) => b.id === updated.id)
           ? prev.map((b) => (b.id === updated.id ? updated : b))
           : [updated, ...prev];
