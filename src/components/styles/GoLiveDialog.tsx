@@ -40,19 +40,21 @@ export default function GoLiveDialog({
 
   useEffect(() => {
     if (open) {
-      // Pre-seed URLs + pre-select any channel with a link, so re-opening edits.
+      // Pre-seed URLs + pre-select the listed channels, so re-opening edits.
       const seedUrls: Record<string, string> = {};
       const seedSelected = new Set<ChannelName>();
       for (const l of existing) {
         if (l.listingUrl) {
           seedUrls[l.channel] = l.listingUrl;
-          seedSelected.add(l.channel);
+          if (l.state !== 'off') seedSelected.add(l.channel);
         }
       }
       setUrls(seedUrls);
       setSelected(seedSelected);
     }
-  }, [open, existing]);
+    // Seed on open only; `existing` is a new array each render and would wipe typing.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open]);
 
   const toggle = (c: ChannelName) =>
     setSelected((prev) => {
