@@ -74,7 +74,7 @@ import {
   STYLE_REVIVE_ROLES,
   userAllRoles,
 } from '@/lib/userRoles';
-import { cn } from '@/lib/utils';
+import { cn, isHttpUrl } from '@/lib/utils';
 import { ActivityTimeline } from '@/components/ui/activity-timeline';
 import { POST_SAMPLING, formatStyleRef } from '@/lib/styleRef';
 import GoLiveDialog from '@/components/styles/GoLiveDialog';
@@ -1235,20 +1235,25 @@ export default function StyleWorkspace() {
         open={listingsOpen}
         busy={busy !== null}
         existing={style.channelListings ?? []}
-        onClose={() => setListingsOpen(false)}
+        onClose={() => {
+          if (busy === null) setListingsOpen(false);
+        }}
         onConfirm={(channels) => {
-          setListingsOpen(false);
           void doAction('list-channels', async () => {
-            // Prepare each channel in turn; the last result refreshes state.
-            let updated = style;
-            for (const ch of channels) {
-              updated = await setMarketplaceListing(style.id, {
-                channel: ch.channel,
-                listed: true,
-                listingUrl: ch.listingUrl,
-              });
+            try {
+              for (const ch of channels) {
+                await setMarketplaceListing(style.id, {
+                  channel: ch.channel,
+                  listed: true,
+                  listingUrl: ch.listingUrl,
+                });
+              }
+            } catch (e) {
+              // Earlier channels are saved. Not `load()`: its skeleton would reset the popup.
+              setStyle(await getStyle(String(style.id)).catch(() => style));
+              throw e;
             }
-            return updated;
+            setListingsOpen(false);
           });
         }}
       />
@@ -1532,7 +1537,7 @@ function ChannelsCard({
                     </div>
                     {/* Secondary line — mirrors the Stock row's hint slot. */}
                     <div className="mt-0.5">
-                      {l.listingUrl ? (
+                      {isHttpUrl(l.listingUrl) ? (
                         <a
                           href={l.listingUrl}
                           target="_blank"
