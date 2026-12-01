@@ -373,6 +373,8 @@ export default function Production() {
 
   const reqRef = useRef(0);
   const loadingMoreRef = useRef(false);
+  // Bumped when rows change in place, so a page fetched around that is dropped.
+  const editRef = useRef(0);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -399,16 +401,18 @@ export default function Production() {
   }, [fetchPage]);
 
   // Append the next page when the sentinel scrolls into view.
+  const loadMoreRef = useRef<() => void>(() => {});
   const loadMore = useCallback(() => {
     // Synchronous ref guard: two observer fires in one commit read the same
     // stale state, so gate on a ref that flips immediately.
     if (loading || loadingMoreRef.current || loaded >= total) return;
     loadingMoreRef.current = true;
     const my = reqRef.current;
+    const edit = editRef.current;
     setLoadMoreError(false);
     fetchPage(loaded)
       .then((d) => {
-        if (reqRef.current !== my) return; // query changed mid-flight
+        if (reqRef.current !== my || editRef.current !== edit) return; // list changed mid-flight
         setSuggestions((prev) => [...prev, ...d.styles]);
         setBatches((prev) => [...prev, ...d.batches]);
         setLoaded((prev) => prev + d.raw);
@@ -421,10 +425,11 @@ export default function Production() {
       })
       .finally(() => {
         loadingMoreRef.current = false;
+        // Dropped above: the sentinel won't fire again on its own.
+        if (reqRef.current === my && editRef.current !== edit) loadMoreRef.current();
       });
   }, [fetchPage, loading, loaded, total]);
 
-  const loadMoreRef = useRef<() => void>(() => {});
   useEffect(() => {
     loadMoreRef.current = loadMore;
   }, [loadMore]);
@@ -460,9 +465,33 @@ export default function Production() {
     if (tab === 'to_start') void loadKpis().catch(() => undefined);
   }, [tab, debouncedSearch, loadKpis]);
 
+  // Re-read the rows on screen without the skeleton; a failure keeps what's shown.
+  const refresh = async () => {
+    if (loading || error || busy || builderOpen || loadingMoreRef.current) return;
+    const my = reqRef.current;
+    const edit = editRef.current;
+    const pages = Math.max(1, Math.ceil(loaded / PAGE_SIZE));
+    const got = await Promise.all(
+      Array.from({ length: pages }, (_, i) => fetchPage(i * PAGE_SIZE)),
+    );
+    if (reqRef.current !== my || editRef.current !== edit || loadingMoreRef.current) return;
+    editRef.current++;
+    setSuggestions(got.flatMap((d) => d.styles));
+    setBatches(got.flatMap((d) => d.batches));
+    setLoaded(got.reduce((n, d) => n + d.raw, 0));
+    setTotal(got[got.length - 1].total);
+  };
+  const refreshRef = useRef(refresh);
+  useEffect(() => {
+    refreshRef.current = refresh;
+  });
+
   // Someone else may have moved lots while this window was in the background.
   useEffect(() => {
-    const onFocus = () => void loadKpis().catch(() => undefined);
+    const onFocus = () => {
+      void loadKpis().catch(() => undefined);
+      void refreshRef.current().catch(() => undefined);
+    };
     window.addEventListener('focus', onFocus);
     return () => window.removeEventListener('focus', onFocus);
   }, [loadKpis]);
@@ -473,6 +502,7 @@ export default function Production() {
   // cancelled leaves both) it's removed; otherwise replaced in place.
   const applyBatch = useCallback(
     (updated: ProductionBatch) => {
+      editRef.current++;
       const inTab =
         tab === 'planning'
           ? updated.status === 'planning'
@@ -667,8 +697,10 @@ export default function Production() {
   const setParked = async (styleKey: string, parked: boolean) => {
     setBusy(true);
     const my = reqRef.current;
+    editRef.current++; // a refresh already out may or may not see this save
     try {
       await (parked ? parkStyle(styleKey) : unparkStyle(styleKey));
+      editRef.current++;
       if (reqRef.current === my) {
         setSuggestions((prev) => prev.filter((x) => x.styleKey !== styleKey));
         // One row fewer on the server too, so the next page doesn't skip one.
