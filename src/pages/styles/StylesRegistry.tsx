@@ -13,7 +13,7 @@ import {
   ColourCell,
   ApproverOrPanelCell,
   AgeCell,
-  GhostActionButton,
+  SecondaryActionButton,
   PrimaryActionButton,
   RowChevron,
   Thumbnail,
@@ -393,16 +393,16 @@ export default function StylesRegistry() {
       return (
         <>
           {canRevive && (
-            <GhostActionButton icon="revive" onClick={() => onRowRevive(row)}>
+            <SecondaryActionButton icon="revive" onClick={() => onRowRevive(row)}>
               {t('admin.styles.table.rowActions.revive', {
                 defaultValue: 'Revive',
               })}
-            </GhostActionButton>
+            </SecondaryActionButton>
           )}
           {canPark && (
-            <GhostActionButton icon="park" onClick={() => onRowPark(row)}>
-              {t('admin.styles.table.rowActions.park', { defaultValue: 'Park' })}
-            </GhostActionButton>
+            <SecondaryActionButton icon="hold" onClick={() => onRowPark(row)}>
+              {t('admin.styles.table.rowActions.park', { defaultValue: 'Hold' })}
+            </SecondaryActionButton>
           )}
           {canStartCataloguing && (
             <PrimaryActionButton onClick={() => onRowStartCataloguing(row)}>
@@ -548,11 +548,11 @@ export default function StylesRegistry() {
           setParkBusy(true);
           try {
             await parkStyle(parkTarget.id, { reason });
-            toast.show('Parked.', 'success');
+            toast.show('On hold.', 'success');
             setParkTarget(null);
             void load();
           } catch {
-            toast.show('Could not park.', 'error');
+            toast.show('Could not put on hold.', 'error');
           } finally {
             setParkBusy(false);
           }

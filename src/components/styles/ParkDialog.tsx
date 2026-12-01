@@ -116,7 +116,7 @@ export default function ParkDialog({
       open={open}
       onClose={onClose}
       title={t('admin.styles.park.dialogTitle', {
-        defaultValue: 'Park style',
+        defaultValue: 'Put style on hold',
       })}
       footer={
         <>
@@ -130,7 +130,7 @@ export default function ParkDialog({
           >
             <Pause size={14} />
             <span className="ml-1">
-              {t('admin.styles.park.confirm', { defaultValue: 'Park' })}
+              {t('admin.styles.park.confirm', { defaultValue: 'Hold' })}
             </span>
           </Button>
         </>
@@ -145,7 +145,7 @@ export default function ParkDialog({
           <span>
             {t('admin.styles.park.approvedWarning', {
               defaultValue:
-                'This style is past sampling — parking pulls it out of the pipeline. Only admins can do this.',
+                'This style is past sampling — holding pulls it out of the pipeline. Only admins can do this.',
             })}
           </span>
         </div>
@@ -155,12 +155,12 @@ export default function ParkDialog({
         {styleLabel
           ? t('admin.styles.park.dialogIntroWithStyle', {
               defaultValue:
-                'Parking {{styleLabel}} pauses sampling. It can be revived any time — the reason you record here will appear in the activity log.',
+                'Holding {{styleLabel}} pauses sampling. It can be revived any time — the reason you record here will appear in the activity log.',
               styleLabel,
             })
           : t('admin.styles.park.dialogIntro', {
               defaultValue:
-                'Parking pauses sampling. It can be revived any time — the reason you record here will appear in the activity log.',
+                'Holding pauses sampling. It can be revived any time — the reason you record here will appear in the activity log.',
             })}
       </p>
 
@@ -198,7 +198,7 @@ export default function ParkDialog({
             value={otherText}
             onChange={(e) => setOtherText(e.target.value)}
             placeholder={t('admin.styles.park.otherPlaceholder', {
-              defaultValue: 'Briefly describe why this is being parked…',
+              defaultValue: 'Briefly describe why this is being put on hold…',
             })}
             autoFocus
           />

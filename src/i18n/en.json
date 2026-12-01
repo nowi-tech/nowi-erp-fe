@@ -551,7 +551,7 @@
     "home": {},
     "styles": {
       "title": "Sampling Old",
-      "subtitle": "Every design in flight — submitted, in sampling, parked, or sent to production.",
+      "subtitle": "Every design in flight — submitted, in sampling, on hold, or sent to production.",
       "newDesign": "New design submission",
       "newChinaImport": "New China Import intake",
       "attention": {
@@ -568,7 +568,7 @@
       "tabs": {
         "inbox": "Draft",
         "in_sampling": "In sampling",
-        "parked": "Parked",
+        "parked": "On hold",
         "in_pd": "In PD",
         "cataloguing": "Cataloguing",
         "live": "Live",
@@ -592,7 +592,7 @@
         "updated": "Updated",
         "actions": "",
         "rowActions": {
-          "park": "Park",
+          "park": "Hold",
           "revive": "Revive"
         },
         "noStyleNo": "—",
@@ -625,7 +625,7 @@
       },
       "lifecycle": {
         "draft": "Draft",
-        "parked": "Parked",
+        "parked": "On hold",
         "in_sampling": "In sampling",
         "sample_approved": "Sample approved",
         "cataloguing": "Cataloguing",
@@ -755,8 +755,8 @@
       "workspace": {
         "edit": "Edit",
         "printTechPack": "Print Tech Pack",
-        "park": "Park style",
-        "parkAction": "Park",
+        "park": "Put on hold",
+        "parkAction": "Hold",
         "readyForProduction": "Ready for production",
         "sendBack": "Send back for corrections",
         "sampleSignOff": "Sample sign-off",
@@ -774,7 +774,7 @@
         "bomMainFabric": "Main fabric",
         "withdraw": "Withdraw",
         "withdrawConfirmTitle": "Withdraw this style?",
-        "withdrawConfirmBody": "This style has already passed Approval #1. Withdrawing pulls a committed design out of the pipeline and parks it. You can revive it later. Continue?",
+        "withdrawConfirmBody": "This style has already passed Approval #1. Withdrawing pulls a committed design out of the pipeline and puts it on hold. You can revive it later. Continue?",
         "sendToPd": "Send to PD",
         "revive": "Revive",
         "sampleApprove": "Approve sample",
@@ -835,8 +835,8 @@
         "colour_variant_added": "Colour added",
         "hard_deleted": "Deleted",
         "approved": "Intake approved",
-        "parked": "Parked",
-        "revived": "Un-parked",
+        "parked": "On hold",
+        "revived": "Taken off hold",
         "sample_approved": "Sample approved",
         "cataloguing_started": "Cataloguing started",
         "cataloguing_done": "Cataloguing done",
@@ -974,7 +974,7 @@
         }
       },
       "park": {
-        "approvedWarning": "This style is past sampling — parking pulls it out of the pipeline. Only admins can do this."
+        "approvedWarning": "This style is past sampling — holding pulls it out of the pipeline. Only admins can do this."
       }
     },
     "chinaImport": {
@@ -1455,7 +1455,7 @@
         "sampling": "Sampling",
         "cataloguing": "Cataloguing",
         "live": "Live",
-        "parked": "Parked",
+        "parked": "On hold",
         "my_work": "My work"
       },
       "statusFilter": {
@@ -1492,7 +1492,7 @@
         "sampleApproved": "Sample signed off — ready to start cataloguing.",
         "draft": "Awaiting intake approval.",
         "inSampling": "In sampling — sample in progress.",
-        "parked": "Parked — revivable."
+        "parked": "On hold — can be revived."
       },
       "editCost": "Edit cost price",
       "addCost": "Add",
@@ -1502,7 +1502,7 @@
       "prevPage": "Previous page",
       "nextPage": "Next page",
       "actions": {
-        "park": "Park",
+        "park": "Hold",
         "approveSample": "Approve sample",
         "startCataloguing": "Start cataloguing",
         "markEasyecom": "Mark EasyEcom done",
@@ -1519,8 +1519,8 @@
         "other": "Other"
       },
       "toast": {
-        "parked": "Parked.",
-        "parkError": "Could not park.",
+        "parked": "On hold.",
+        "parkError": "Could not put on hold.",
         "statusSaved": "Stage updated.",
         "statusError": "Could not update status.",
         "costSaved": "Cost price saved.",

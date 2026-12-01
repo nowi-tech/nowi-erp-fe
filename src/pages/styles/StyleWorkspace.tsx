@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import {
   ArrowLeft,
   Clock,
+  Pause,
   Pencil,
   Plus,
   Upload,
@@ -810,8 +811,8 @@ export default function StyleWorkspace() {
         </div>
 
         {/* Action bar — lifecycle-conditional, matching each mock exactly.
-            in_sampling → Park · Send back for corrections · Approve sample
-            sample_approved+ → Park · Start production · Add colour */}
+            in_sampling → Hold · Send back for corrections · Approve sample
+            sample_approved+ → Hold · Start production · Add colour */}
         <div className="flex flex-wrap items-center gap-2 md:justify-end shrink-0">
           {/* Jump to this style's inventory health (admins/viewers only —
               the IH route is gated to those roles). Deep-links via ?q=code. */}
@@ -842,7 +843,7 @@ export default function StyleWorkspace() {
               onClick={() => setParkOpen(true)}
             >
               {t('admin.styles.workspace.parkAction', {
-                defaultValue: 'Park',
+                defaultValue: 'Hold',
               })}
             </Button>
           )}
@@ -860,6 +861,7 @@ export default function StyleWorkspace() {
               the "corrections" verdict inside the Approve-sample dialog, so
               there's one sign-off path (the popup). */}
           {/* Start cataloguing — sample_approved → cataloguing (pending). */}
+              <Pause size={14} />
           {canStartCataloguing && (
             <Button
               variant="outline"

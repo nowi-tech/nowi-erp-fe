@@ -899,6 +899,7 @@ function RowActions({
   onPark?: (s: Style) => void;
   onRevive?: (s: Style) => void;
 }) {
+  const { t } = useTranslation();
   const { user } = useAuth();
   const canApprove =
     style.lifecycle === 'draft' && hasAnyRole(user, APPROVER_ROLES);
@@ -956,7 +957,7 @@ function RowActions({
           className="h-7 px-2.5 text-xs"
         >
           <Pause size={13} />
-          <span className="ml-1">Park</span>
+          <span className="ml-1">{t('admin.styles.table.rowActions.park', { defaultValue: 'Hold' })}</span>
         </Button>
       )}
     </div>
