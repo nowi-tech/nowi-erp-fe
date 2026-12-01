@@ -4,6 +4,7 @@ import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Badge } from '@/components/ui/badge';
+import { ArrowLeft } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/components/ui/toast';
 import LotStageStepper from '@/components/production/LotStageStepper';
@@ -261,29 +262,16 @@ export default function ProductionLotDetail() {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
-        <Button variant="outline" onClick={() => navigate(backTo)}>
-          {t('common.back', { defaultValue: 'Back' })}
-        </Button>
+        <button
+          type="button"
+          aria-label={t('common.back', { defaultValue: 'Back' })}
+          onClick={() => navigate(backTo)}
+          className="rounded-full p-1.5 text-[var(--color-muted-foreground)] transition hover:bg-[var(--color-surface-2)] hover:text-[var(--color-foreground)]"
+        >
+          <ArrowLeft size={20} />
+        </button>
         {/* Keyed on the URL so a replaced image clears an earlier load failure. */}
         <HoverThumbnail key={lot.imageUrl ?? ''} src={lot.imageUrl} alt={lot.styleRef ?? lot.batchNo} size={48} />
-        {/* A brand lot owns its image; a style lot shows the style's, changed there. */}
-        {canWrite && lot.origin === 'external' && lot.status !== 'cancelled' && (
-          <label className="cursor-pointer text-sm font-semibold text-[var(--color-primary)] hover:underline">
-            <input
-              type="file"
-              accept="image/*"
-              className="hidden"
-              disabled={saving}
-              onChange={(e) => {
-                replaceImage(e.target.files?.[0]);
-                e.target.value = '';
-              }}
-            />
-            {saving
-              ? t('common.uploading', { defaultValue: 'Uploading…' })
-              : t('admin.production.lot.replaceImage', { defaultValue: 'Replace image' })}
-          </label>
-        )}
         <h1 className="text-2xl font-bold tracking-tight">{lot.batchNo}</h1>
         {/* Same mono treatment the board's Style column uses. The catalogue name is
             left out: EasyEcom often holds a per-size code there, not a name. */}
@@ -293,9 +281,6 @@ export default function ProductionLotDetail() {
           </span>
         )}
         <Badge variant="outline">{statusLabel(t, lot.status)}</Badge>
-        {lot.tailorName && <Badge variant="secondary">{lot.tailorName}</Badge>}
-        {lot.brandName && <Badge variant="outline">{lot.brandName}</Badge>}
-        {lot.colourName && <Badge variant="outline">{lot.colourName}</Badge>}
         {/* Sub-lots link both ways: the rest of this lot, or where this one came from. */}
         {[
           ...(lot.parentBatch
@@ -489,6 +474,18 @@ export default function ProductionLotDetail() {
         </CardHeader>
         <CardContent>
           <dl className="grid grid-cols-2 gap-x-6 gap-y-3 text-sm">
+            {lot.brandName && (
+              <Field
+                label={t('admin.production.lot.brand', { defaultValue: 'Brand' })}
+                value={lot.brandName}
+              />
+            )}
+            {lot.colourName && (
+              <Field
+                label={t('admin.production.lot.colour', { defaultValue: 'Colour' })}
+                value={lot.colourName}
+              />
+            )}
             <Field
               label={t('admin.production.lot.startedAt', { defaultValue: 'Added' })}
               value={fmtDate(lot.startedAt)}
@@ -553,6 +550,24 @@ export default function ProductionLotDetail() {
               />
             )}
           </dl>
+          {/* A brand lot owns its image; in Pipeline it changes in Edit, a style lot's on the style. */}
+          {canWrite && lot.origin === 'external' && !inPipeline && lot.status !== 'cancelled' && (
+            <label className="mt-4 inline-block cursor-pointer text-sm font-semibold text-[var(--color-primary)] hover:underline">
+              <input
+                type="file"
+                accept="image/*"
+                className="hidden"
+                disabled={saving}
+                onChange={(e) => {
+                  replaceImage(e.target.files?.[0]);
+                  e.target.value = '';
+                }}
+              />
+              {saving
+                ? t('common.uploading', { defaultValue: 'Uploading…' })
+                : t('admin.production.lot.replaceImage', { defaultValue: 'Replace image' })}
+            </label>
+          )}
         </CardContent>
       </Card>
 
