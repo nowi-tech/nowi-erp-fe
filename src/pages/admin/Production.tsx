@@ -81,7 +81,7 @@ import {
 import { cn } from '@/lib/utils';
 import { Select } from '@/components/ui/select';
 
-type Tab = 'to_start' | 'planning' | 'in_production' | 'completed' | 'parked';
+type Tab = 'to_start' | 'planning' | 'in_production' | 'completed';
 
 /** The status chips a tab offers — none on tabs whose list isn't status-filterable. */
 function statusOptions(tab: Tab, canSeeCancelled: boolean): BatchStatus[] {
@@ -162,10 +162,17 @@ export default function Production() {
   // Opens on the floor by default ("what's running right now?"), but honours
   // ?tab= so other pages can deep-link here — e.g. starting a batch elsewhere
   // lands on the Planning tab, its new home.
-  const TABS: Tab[] = ['to_start', 'planning', 'in_production', 'completed', 'parked'];
-  const initialTab = searchParams.get('tab') as Tab | null;
+  const TABS: Tab[] = ['to_start', 'planning', 'in_production', 'completed'];
+  const initialTab = searchParams.get('tab');
   const [tab, setTab] = useState<Tab>(
-    initialTab && TABS.includes(initialTab) ? initialTab : 'in_production',
+    // Old links to the Parked tab open Suggested with Parked on.
+    initialTab === 'parked'
+      ? 'to_start'
+      : (TABS.find((x) => x === initialTab) ?? 'in_production'),
+  );
+  // Suggested only: list the dropped styles instead of the suggestions.
+  const [showParked, setShowParked] = useState(
+    initialTab === 'parked' || (initialTab === 'to_start' && searchParams.get('parked') === '1'),
   );
   const [search, setSearch] = useState(() => searchParams.get('q') ?? '');
   // Every keystroke would otherwise fire a request, and slow responses can land
@@ -197,6 +204,7 @@ export default function Production() {
     params.delete('q');
     const mirrored = {
       tab,
+      parked: showParked ? '1' : '',
       status: statusFilter,
       origin: originFilter,
       type: typeFilter,
@@ -211,6 +219,7 @@ export default function Production() {
     }
   }, [
     tab,
+    showParked,
     statusFilter,
     originFilter,
     typeFilter,
@@ -236,6 +245,7 @@ export default function Production() {
   // carried-over one would filter with no chip lit to explain the empty list.
   const selectTab = (next: Tab) => {
     setTab(next);
+    setShowParked(false);
     setStatusFilter('');
   };
   // Entry-date window, defaulting to the last 30 days (the picker's preset).
@@ -301,7 +311,7 @@ export default function Production() {
     const my = ++kpiReqRef.current;
     const res = await getBatches({
       take: 1,
-      tab: f.tab === 'to_start' || f.tab === 'parked' ? undefined : f.tab,
+      tab: f.tab === 'to_start' ? undefined : f.tab,
       status: f.statusFilter || undefined,
       origin: f.originFilter || undefined,
       productionType: f.typeFilter || undefined,
@@ -317,17 +327,17 @@ export default function Production() {
 
   const fetchPage = useCallback(
     async (skip: number) => {
-      if (tab === 'to_start' || tab === 'parked') {
+      if (tab === 'to_start') {
         const res = await getInventoryHealth({
           skip,
           limit: PAGE_SIZE,
           search: debouncedSearch || undefined,
-          filter: tab === 'parked' ? 'parked' : undefined,
+          filter: showParked ? 'parked' : undefined,
           // Suggested drops any style already in Planning/Production (dedup).
-          excludeInProduction: tab === 'to_start',
+          excludeInProduction: !showParked,
         });
         const styles =
-          tab === 'parked'
+          showParked
             ? res.styles
             : res.styles.filter((x) => !x.discontinued && x.sizes.some((z) => z.makeQty > 0));
         return {
@@ -358,7 +368,7 @@ export default function Production() {
         kpis: res.kpis,
       };
     },
-    [tab, debouncedSearch, statusFilter, originFilter, typeFilter, brandFilter, dateFrom, dateTo],
+    [tab, showParked, debouncedSearch, statusFilter, originFilter, typeFilter, brandFilter, dateFrom, dateTo],
   );
 
   const reqRef = useRef(0);
@@ -433,7 +443,10 @@ export default function Production() {
   }, []);
 
 
+  // For a save that outlives the list it started on: always the newest `load`.
+  const loadRef = useRef(load);
   useEffect(() => {
+    loadRef.current = load;
     void load();
   }, [load]);
 
@@ -442,8 +455,16 @@ export default function Production() {
     void getBrands().then(setBrands).catch(() => undefined);
   }, []);
 
+  // Suggested's own response has no counts; every other tab's list carries them.
   useEffect(() => {
-    void loadKpis();
+    if (tab === 'to_start') void loadKpis().catch(() => undefined);
+  }, [tab, debouncedSearch, loadKpis]);
+
+  // Someone else may have moved lots while this window was in the background.
+  useEffect(() => {
+    const onFocus = () => void loadKpis().catch(() => undefined);
+    window.addEventListener('focus', onFocus);
+    return () => window.removeEventListener('focus', onFocus);
   }, [loadKpis]);
 
   // Patch ONE batch into the visible list without a full reload — so a stage
@@ -645,9 +666,18 @@ export default function Production() {
   // Park (Drop) or un-park (Restore) a style, removing the row in place.
   const setParked = async (styleKey: string, parked: boolean) => {
     setBusy(true);
+    const my = reqRef.current;
     try {
       await (parked ? parkStyle(styleKey) : unparkStyle(styleKey));
-      setSuggestions((prev) => prev.filter((x) => x.styleKey !== styleKey));
+      if (reqRef.current === my) {
+        setSuggestions((prev) => prev.filter((x) => x.styleKey !== styleKey));
+        // One row fewer on the server too, so the next page doesn't skip one.
+        setLoaded((l) => Math.max(0, l - 1));
+        setTotal((n) => Math.max(0, n - 1));
+      } else {
+        void loadRef.current(); // the list changed mid-save and may predate it
+      }
+      void loadKpis().catch(() => undefined);
     } catch {
       toast.show(
         t('admin.production.parkFailed', { defaultValue: "Couldn't update this style." }),
@@ -683,11 +713,6 @@ export default function Production() {
         label: t('admin.production.tabs.completed', { defaultValue: 'Completed' }),
         count: tabCounts?.completed,
       },
-      {
-        key: 'parked' as const,
-        label: t('admin.production.tabs.parked', { defaultValue: 'Parked' }),
-        count: tabCounts?.parked,
-      },
     ],
     [t, tabCounts],
   );
@@ -703,11 +728,9 @@ export default function Production() {
 
         <div className="flex flex-wrap items-center gap-2">
           {/* Origin + start-date filter BATCHES (status does too, but its chips
-              sit beside the search box). The Suggested and Parked tabs are served
-              by /inventory-health instead, so the rail would be inert there — and
-              a parked style is on hold indefinitely, which a date window would
-              hide. */}
-          {tab !== 'to_start' && tab !== 'parked' && (
+              sit beside the search box). Suggested is served by /inventory-health
+              instead, so the rail would be inert there. */}
+          {tab !== 'to_start' && (
             <FilterRail>
             <select
               value={originFilter}
@@ -794,10 +817,25 @@ export default function Production() {
             defaultValue: 'Search styles, batches, or SKUs…',
           })}
         />
+        {tab === 'to_start' && (
+          <FilterChips
+            ariaLabel={t('admin.production.tabs.parked', { defaultValue: 'Parked' })}
+            options={[
+              {
+                value: 'parked',
+                label: t('admin.production.tabs.parked', { defaultValue: 'Parked' }),
+              },
+            ]}
+            value={showParked ? ['parked'] : []}
+            onToggle={() => setShowParked((on) => !on)}
+            onClear={() => setShowParked(false)}
+            clearLabel={t('common.clear', { defaultValue: 'Clear' })}
+          />
+        )}
         {/* Not on Planning: every batch there is `planning`, and the BE gives an
             explicit status precedence over the tab — so a chip would replace the
             list with floor batches while the Planning tab stayed lit. */}
-        {tab !== 'to_start' && tab !== 'parked' && tab !== 'planning' && (
+        {tab !== 'to_start' && tab !== 'planning' && (
           <FilterChips
             ariaLabel={t('admin.production.filterStatus', { defaultValue: 'Status' })}
             options={statusOptions(tab, canSeeCancelled).map((x) => ({
@@ -831,7 +869,7 @@ export default function Production() {
         <div className="rounded-[var(--radius-md)] border border-[var(--color-border)] p-8 text-sm text-[var(--color-destructive)]">
           {t('admin.production.loadError', { defaultValue: "Couldn't load production data." })}
         </div>
-      ) : tab === 'to_start' || tab === 'parked' ? (
+      ) : tab === 'to_start' ? (
         loading ? (
           <BoardSkeleton />
         ) : (
@@ -839,7 +877,7 @@ export default function Production() {
           styles={suggestions}
           canWrite={canWrite}
           busy={busy}
-          parked={tab === 'parked'}
+          parked={showParked}
           expanded={expandedStyles}
           onToggle={(k) => setExpandedStyles((p) => ({ ...p, [k]: !p[k] }))}
           onAddToPlanning={onAddToPlanning}
@@ -1018,7 +1056,7 @@ export default function Production() {
         title={t('admin.production.drop.title', { defaultValue: 'Drop this style?' })}
         message={t('admin.production.drop.message', {
           defaultValue:
-            '{{name}} will be parked and removed from the suggested queue. Re-enable it from Inventory Health.',
+            '{{name}} will be parked and removed from the suggested queue. Turn on Parked in Suggested to restore it.',
           name: dropTarget?.erpStyleId ?? dropTarget?.styleKey ?? '',
         })}
         confirmLabel={t('admin.production.drop.confirm', { defaultValue: 'Drop' })}
@@ -1157,9 +1195,11 @@ function ToStartTable({
   if (styles.length === 0) {
     return (
       <div className="rounded-[var(--radius-md)] border border-[var(--color-border)] p-8 text-center text-sm text-[var(--color-muted-foreground)]">
-        {t('admin.production.toStartEmpty', {
-          defaultValue: 'Nothing needs making \u2014 every size has enough cover.',
-        })}
+        {parked
+          ? t('admin.production.parkedEmpty', { defaultValue: 'No parked styles.' })
+          : t('admin.production.toStartEmpty', {
+              defaultValue: 'Nothing needs making \u2014 every size has enough cover.',
+            })}
       </div>
     );
   }
