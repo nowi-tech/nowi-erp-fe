@@ -23,6 +23,7 @@ import ParkDialog from '@/components/styles/ParkDialog';
 import SampleApproveDialog from '@/components/styles/SampleApproveDialog';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { useAuth } from '@/context/auth';
+import { reviveMessage } from '@/lib/styleRevive';
 import {
   hasAnyRole,
   PD_WRITE_ROLES,
@@ -39,6 +40,7 @@ import {
   type SampleApproveStyleBody,
   type StyleTab,
 } from '@/api/styles';
+import { apiErrorMessage } from '@/api/apiClient';
 import { listReviewers } from '@/api/users';
 import { listCollections } from '@/api/collections';
 import type { Collection, Reviewer, Style, UserRole } from '@/api/types';
@@ -128,7 +130,6 @@ export default function StylesRegistry() {
     null,
   );
   const [sampleApproveBusy, setSampleApproveBusy] = useState(false);
-  // Revive now confirms first (it resets sampling state + re-enters Approval #1).
   const [reviveTarget, setReviveTarget] = useState<Style | null>(null);
   const [reviveBusy, setReviveBusy] = useState(false);
 
@@ -207,7 +208,7 @@ export default function StylesRegistry() {
   const openCreateDesign = () => navigate('/styles/new');
 
   const onRowPark = useCallback((s: Style) => setParkTarget(s), []);
-  // Revive opens a confirmation first — it resets sampling state.
+  // Revive opens a confirmation first.
   const onRowRevive = useCallback((s: Style) => setReviveTarget(s), []);
   const onRowSampleApprove = useCallback(
     (s: Style) => setSampleApproveTarget(s),
@@ -547,11 +548,15 @@ export default function StylesRegistry() {
           setParkBusy(true);
           try {
             await parkStyle(parkTarget.id, { reason });
-            toast.show('On hold.', 'success');
+            toast.show(t('admin.styles.park.success', { defaultValue: 'On hold.' }), 'success');
             setParkTarget(null);
             void load();
-          } catch {
-            toast.show('Could not put on hold.', 'error');
+          } catch (e: unknown) {
+            toast.show(
+              apiErrorMessage(e) ||
+                t('admin.styles.park.error', { defaultValue: 'Could not put on hold.' }),
+              'error',
+            );
           } finally {
             setParkBusy(false);
           }
@@ -596,15 +601,10 @@ export default function StylesRegistry() {
         }}
       />
 
-      {/* Revive confirmation — reviving resets sampling state + re-enters
-          Approval #1, so confirm before acting. */}
       <ConfirmDialog
         open={reviveTarget !== null}
         title={t('admin.styles.revive.title', { defaultValue: 'Revive style?' })}
-        message={t('admin.styles.revive.body', {
-          defaultValue:
-            'This resets sampling state and sends the style back to Approval #1.',
-        })}
+        message={reviveTarget ? reviveMessage(t, reviveTarget) : ''}
         confirmLabel={t('admin.styles.table.rowActions.revive', {
           defaultValue: 'Revive',
         })}

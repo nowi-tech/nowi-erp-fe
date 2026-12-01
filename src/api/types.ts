@@ -659,6 +659,8 @@ export interface Style {
   parkedBy: number | null;
   parkedAt: string | null;
   parkedReason: string | null;
+  /** Stage the style was held at; revive returns it there. */
+  parkedFrom: StyleLifecycle | null;
 
   // Dispatch (v2)
   dispatchedAt: string | null;

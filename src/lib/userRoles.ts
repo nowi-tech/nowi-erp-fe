@@ -120,8 +120,8 @@ export const STYLE_EDIT_ROLES: readonly UserRole[] = [
 /** Reviving a held style. Mirrors the BE `STYLE_REVIVE_ROLES`. */
 export const STYLE_REVIVE_ROLES: readonly UserRole[] = [...PD_WRITE_ROLES, 'cataloguer'];
 
-/** Holding a style at any stage; approvers may hold only during sampling. Mirrors the BE. */
-export const STYLE_HOLD_ANY_STAGE_ROLES: readonly UserRole[] = ['admin', 'cataloguer'];
+/** Holding a style after sampling, never a live one; approvers hold only during sampling. Mirrors the BE. */
+export const STYLE_HOLD_AFTER_SAMPLING_ROLES: readonly UserRole[] = ['admin', 'cataloguer'];
 
 /**
  * Roles allowed to FILE a design intake (the "Submit design" CTA + the
