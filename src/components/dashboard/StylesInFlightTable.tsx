@@ -1235,7 +1235,7 @@ export default function StylesInFlightTable({
 
       // Live rows show their listing link under the pill — but only on tabs
       // that lack the Marketplace column (which already carries the links).
-      const tabHasMarketplace = tab === 'cataloguing' || tab === 'live';
+      const tabHasMarketplace = tab === 'live';
       const liveUrl = row.liveListings.find((l) => isHttpUrl(l.url))?.url ?? null;
 
       return (
@@ -1398,7 +1398,7 @@ export default function StylesInFlightTable({
   };
 
   // MRP — single per-style selling price, inline-editable for PD writers at any
-  // stage (like cost). Shown on every tab.
+  // stage (like cost). Shown on every tab except Cataloguing.
   const mrpColumn: QueueColumn<DashboardStyleRow> = {
     key: 'mrp',
     header: t('dashboard.table.columns.mrp', { defaultValue: 'MRP' }),
@@ -1558,14 +1558,12 @@ export default function StylesInFlightTable({
     colourColumn,
     stageColumn,
     costColumn,
-    mrpColumn,
     actionsColumn,
     metricsColumn,
   ];
 
-  // Cataloguing tab — IMG · Style/Name · Collection · Colour · Status ·
-  // Marketplace · Cost · MRP · Metrics. Status is the go-live ladder (Listings
-  // pending → Ready to publish), Marketplace is the per-channel detail.
+  // Cataloguing tab — IMG · Style/Name · Type · Collection · Colour · Status ·
+  // Cost · Metrics. Status is the go-live ladder (Listings pending → Ready to publish).
   const cataloguingColumns: QueueColumn<DashboardStyleRow>[] = [
     imgColumn,
     styleNameColumn,
@@ -1573,15 +1571,14 @@ export default function StylesInFlightTable({
     collectionColumn,
     colourColumn,
     statusColumn,
-    marketplaceColumn,
     costColumn,
     mrpColumn,
     actionsColumn,
     metricsColumn,
   ];
 
-  // Live tab — same grammar as cataloguing; Status reads "LIVE", Marketplace
-  // lists the live channels with their "View now" links.
+  // Live tab — cataloguing's columns plus MRP and Marketplace, which lists the
+  // live channels with their "View now" links.
   const liveColumns: QueueColumn<DashboardStyleRow>[] = [
     imgColumn,
     styleNameColumn,
