@@ -30,7 +30,7 @@ import {
   StyleRefLink,
   ColourCell,
   compactAge,
-  GhostActionButton,
+  SecondaryActionButton,
   PrimaryActionButton,
   RowChevron,
   type QueueColumn,
@@ -1020,9 +1020,9 @@ export default function StylesInFlightTable({
           </PrimaryActionButton>
         )}
         {park && (
-          <GhostActionButton icon="park" onClick={() => setParkTarget(row)}>
+          <SecondaryActionButton icon="hold" onClick={() => setParkTarget(row)}>
             {t('dashboard.table.actions.park')}
-          </GhostActionButton>
+          </SecondaryActionButton>
         )}
         {startDraftRow && (
           <PrimaryActionButton onClick={() => doStartDraft(row)}>
@@ -1049,7 +1049,7 @@ export default function StylesInFlightTable({
         {addListings &&
           (needsListing ? (
             <PrimaryActionButton
-              icon={<Link2 size={13} />}
+              icon={<Link2 size={14} />}
               onClick={() => openListings(row)}
             >
               {t('dashboard.table.actions.addListings', {
@@ -1057,11 +1057,11 @@ export default function StylesInFlightTable({
               })}
             </PrimaryActionButton>
           ) : (
-            <GhostActionButton icon="link" onClick={() => openListings(row)}>
+            <SecondaryActionButton icon="link" onClick={() => openListings(row)}>
               {t('dashboard.table.actions.addListings', {
                 defaultValue: 'Add listings',
               })}
-            </GhostActionButton>
+            </SecondaryActionButton>
           ))}
         {markEasyecom && (
           <PrimaryActionButton onClick={() => markEasyecomDone(row)}>
@@ -1071,19 +1071,11 @@ export default function StylesInFlightTable({
           </PrimaryActionButton>
         )}
         {channel && !addListings && (
-          <button
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              openStyle(row);
-            }}
-            className="inline-flex items-center gap-1.5 rounded-[var(--radius-sm)] border border-[var(--color-border)] px-2.5 py-1 text-[12px] font-medium text-[var(--color-primary)] transition-colors hover:border-[var(--color-primary)] hover:bg-[var(--color-primary-soft)]"
-          >
-            <Link2 size={13} aria-hidden />
+          <SecondaryActionButton icon="link" onClick={() => openStyle(row)}>
             {t('dashboard.table.actions.channel', {
               defaultValue: 'Channel',
             })}
-          </button>
+          </SecondaryActionButton>
         )}
       </>
     );
@@ -1092,10 +1084,10 @@ export default function StylesInFlightTable({
   const actionsColumn: QueueColumn<DashboardStyleRow> = {
     key: 'actions',
     header: '',
-    width: '220px',
+    width: '240px',
     align: 'right',
     cell: (row) => (
-      <div className="flex items-center justify-end gap-2">
+      <div className="flex flex-wrap items-center justify-end gap-2">
         {renderRowActions(row)}
       </div>
     ),
@@ -1210,7 +1202,7 @@ export default function StylesInFlightTable({
               defaultValue: 'In sampling — sample in progress.',
             }),
             parked: t('dashboard.table.statusDetail.parked', {
-              defaultValue: 'Parked — revivable.',
+              defaultValue: 'On hold — can be revived.',
             }),
           };
         detail = byLifecycle[row.lifecycle] ?? label;
@@ -1558,6 +1550,7 @@ export default function StylesInFlightTable({
     colourColumn,
     stageColumn,
     costColumn,
+    mrpColumn,
     actionsColumn,
     metricsColumn,
   ];
@@ -1572,7 +1565,6 @@ export default function StylesInFlightTable({
     colourColumn,
     statusColumn,
     costColumn,
-    mrpColumn,
     actionsColumn,
     metricsColumn,
   ];

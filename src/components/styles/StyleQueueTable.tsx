@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ChevronRight, ImageOff, Link2, Pause, Play } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import type { Style, StyleLifecycle } from '@/api/types';
 import { formatStyleRef } from '@/lib/styleRef';
@@ -561,8 +562,8 @@ export function LifecycleBadge({ lifecycle }: { lifecycle: StyleLifecycle }) {
 /**
  * Filled-primary row action — the row's "next step" (Approve sample, Mark
  * EasyEcom done, Go live, …), with a caller-supplied label and optional icon,
- * so it reads as the action regardless of which lifecycle stage the row is in. Park / Revive
- * stay on the muted {@link GhostActionButton}.
+ * so it reads as the action regardless of which lifecycle stage the row is in. Hold / Revive
+ * use the outlined {@link SecondaryActionButton}.
  */
 export function PrimaryActionButton({
   onClick,
@@ -574,43 +575,42 @@ export function PrimaryActionButton({
   icon?: ReactNode;
 }) {
   return (
-    <button
-      type="button"
+    <Button
+      size="sm"
       onClick={(e) => {
         e.stopPropagation();
         onClick();
       }}
-      className="inline-flex items-center gap-1 rounded bg-[var(--color-primary)] px-2 py-1 text-[12px] font-medium text-[var(--color-primary-foreground)] transition-colors hover:bg-[var(--color-primary-hover)]"
     >
       {icon}
       {children}
-    </button>
+    </Button>
   );
 }
 
-export function GhostActionButton({
+export function SecondaryActionButton({
   onClick,
   icon,
   children,
 }: {
   onClick: () => void;
-  icon?: 'park' | 'revive' | 'link';
+  icon?: 'hold' | 'revive' | 'link';
   children: ReactNode;
 }) {
   return (
-    <button
-      type="button"
+    <Button
+      variant="outline"
+      size="sm"
       onClick={(e) => {
         e.stopPropagation();
         onClick();
       }}
-      className="inline-flex items-center gap-1 rounded border border-transparent px-2 py-1 text-[12px] text-[var(--color-muted-foreground)] transition-colors hover:bg-[var(--color-surface-2)] hover:text-[var(--color-foreground)]"
     >
-      {icon === 'park' && <Pause size={13} />}
-      {icon === 'revive' && <Play size={13} />}
-      {icon === 'link' && <Link2 size={13} />}
+      {icon === 'hold' && <Pause size={14} />}
+      {icon === 'revive' && <Play size={14} />}
+      {icon === 'link' && <Link2 size={14} />}
       {children}
-    </button>
+    </Button>
   );
 }
 
