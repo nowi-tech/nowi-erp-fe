@@ -22,6 +22,7 @@ import { meaningfulName } from '@/lib/production';
 import { useDebounced } from '@/lib/useDebounced';
 import { useAuth } from '@/context/auth';
 import { ADMIN_ROLES, APPROVER_ROLES, hasAnyRole, PRODUCTION_BOARD_READ_ROLES, PRODUCTION_WRITE_ROLES, STYLE_DISABLE_ROLES } from '@/lib/userRoles';
+import { isHttpUrl } from '@/lib/utils';
 import CreateFromListingDialog from '@/components/admin/CreateFromListingDialog';
 import { createBatch, type CreateBatchBody } from '@/api/production';
 import StartProductionDialog, {
@@ -1165,10 +1166,11 @@ export default function InventoryHealth(): ReactNode {
 /** Per-channel listing chips — clickable out-links to the live marketplace
  *  listing (only channels with a real ERP StyleChannelListing URL appear). */
 function ChannelChips({ links }: { links: { channel: string; url: string }[] }): ReactNode {
-  if (!links.length) return null;
+  const shown = links.filter((l) => isHttpUrl(l.url));
+  if (!shown.length) return null;
   return (
     <span className="flex shrink-0 items-center gap-1">
-      {links.map((l) => (
+      {shown.map((l) => (
         <a
           key={l.channel}
           href={l.url}

@@ -17,7 +17,7 @@ import {
   Pencil,
 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
-import { cn } from '@/lib/utils';
+import { cn, isHttpUrl } from '@/lib/utils';
 import { SearchInput } from '@/components/ui/search-input';
 import { FloatingPill, TruncText } from '@/components/ui/trunc-text';
 import { FilterChips } from '@/components/ui/filter-rail';
@@ -347,11 +347,6 @@ function formatInr(value: number): string {
     maximumFractionDigits: 2,
   })}`;
 }
-
-// Only treat an absolute http(s) URL as a real link — a scheme-less/junk value
-// (e.g. "kk") would resolve relative to our origin and go nowhere.
-const isHttpUrl = (u?: string | null): u is string =>
-  !!u && /^https?:\/\//i.test(u);
 
 /**
  * Inline-editable cost-price cell. Writers click to edit (Enter/blur
@@ -698,7 +693,7 @@ export default function StylesInFlightTable({
     if (!listTarget) return;
     const row = listTarget;
     setListBusy(true);
-    Promise.all(
+    Promise.allSettled(
       channels.map((ch) =>
         setMarketplaceListing(row.id, {
           channel: ch.channel,
@@ -707,7 +702,10 @@ export default function StylesInFlightTable({
         }),
       ),
     )
-      .then(() => {
+      .then((results) => {
+        afterAction(); // the ones that saved must show even if another was refused
+        const refused = results.find((r) => r.status === 'rejected');
+        if (refused) throw refused.reason;
         setListTarget(null);
         toast.show(
           t('dashboard.table.toast.listingsSaved', {
@@ -715,7 +713,6 @@ export default function StylesInFlightTable({
           }),
           'success',
         );
-        afterAction();
       })
       .catch((e: unknown) => {
         const m =
