@@ -599,6 +599,7 @@ export default function StylesInFlightTable({
     row.lifecycle !== 'parked' &&
     row.lifecycle !== 'archived' &&
     row.lifecycle !== 'live' &&
+    row.liveListings.length === 0 &&
     (hasAnyRole(user, STYLE_HOLD_AFTER_SAMPLING_ROLES) ||
       ((row.lifecycle === 'draft' || row.lifecycle === 'in_sampling') &&
         hasAnyRole(user, APPROVER_ROLES)));
@@ -963,7 +964,7 @@ export default function StylesInFlightTable({
     header: '',
     // Pinned to the visible edge so a narrow screen never cuts the buttons off.
     className:
-      'md:sticky md:right-0 bg-[var(--color-surface)] group-hover:bg-[var(--color-muted)] group-focus-within:bg-[var(--color-muted)]',
+      'md:sticky md:right-0 bg-[var(--row-bg,var(--color-surface))] group-hover:bg-[var(--color-muted)] group-focus-within:bg-[var(--color-muted)]',
     headerClassName: 'md:sticky md:right-0 bg-[var(--color-surface-2)]',
     cell: (row) => (
       <div className="flex flex-wrap items-center gap-1.5">

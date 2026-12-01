@@ -12,6 +12,8 @@ interface ConfirmDialogProps {
   cancelLabel?: string;
   /** Treat the action as destructive — confirm button gets a red accent. */
   destructive?: boolean;
+  /** The action is running — nothing closes or fires again. */
+  busy?: boolean;
   onConfirm: () => void;
   onCancel: () => void;
 }
@@ -36,10 +38,14 @@ export function ConfirmDialog({
   confirmLabel = 'Discard',
   cancelLabel = 'Keep editing',
   destructive = false,
+  busy = false,
   onConfirm,
   onCancel,
 }: ConfirmDialogProps) {
-  useEscapeWhenTop(open, onCancel);
+  const cancel = () => {
+    if (!busy) onCancel();
+  };
+  useEscapeWhenTop(open, cancel);
   if (!open) return null;
   return (
     <div
@@ -49,7 +55,7 @@ export function ConfirmDialog({
       className="fixed inset-0 z-[60] flex items-center justify-center bg-black/60 p-4"
       onClick={(e) => {
         // Click outside the panel = cancel (NOT a recursive confirm).
-        if (e.target === e.currentTarget) onCancel();
+        if (e.target === e.currentTarget) cancel();
       }}
     >
       <div
@@ -71,8 +77,9 @@ export function ConfirmDialog({
         <div className="border-t border-[var(--color-border)] px-4 py-3 flex items-center justify-end gap-2">
           <button
             type="button"
-            onClick={onCancel}
-            className="inline-flex h-9 items-center rounded-[var(--radius-sm)] border border-[var(--color-border)] bg-transparent px-3 text-sm font-medium hover:bg-[var(--color-muted)]"
+            onClick={cancel}
+            disabled={busy}
+            className="disabled:opacity-50 inline-flex h-9 items-center rounded-[var(--radius-sm)] border border-[var(--color-border)] bg-transparent px-3 text-sm font-medium hover:bg-[var(--color-muted)]"
             autoFocus
           >
             {cancelLabel}
@@ -80,8 +87,9 @@ export function ConfirmDialog({
           <button
             type="button"
             onClick={onConfirm}
+            disabled={busy}
             className={cn(
-              'inline-flex h-9 items-center rounded-[var(--radius-sm)] px-3 text-sm font-medium text-white',
+              'disabled:opacity-50 inline-flex h-9 items-center rounded-[var(--radius-sm)] px-3 text-sm font-medium text-white',
               destructive
                 ? 'bg-[var(--status-stuck-acc,#b91c1c)] hover:opacity-90'
                 : 'bg-[var(--color-primary)] hover:opacity-90',

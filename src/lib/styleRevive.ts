@@ -6,7 +6,7 @@ export function reviveMessage(t: TFunction, style: Pick<Style, 'parkedFrom'>): s
   if (style.parkedFrom && style.parkedFrom !== 'draft') {
     return t('admin.styles.revive.restore', {
       defaultValue: 'This puts the style back in {{stage}}. Its listings stay off.',
-      stage: t(`admin.styles.lifecycle.${style.parkedFrom}`),
+      stage: t(`admin.styles.lifecycle.${style.parkedFrom}`, { defaultValue: style.parkedFrom.replace(/_/g, ' ') }),
     });
   }
   return t('admin.styles.revive.restart', {
