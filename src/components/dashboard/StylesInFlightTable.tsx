@@ -60,7 +60,7 @@ import {
   APPROVER_ROLES,
   ADMIN_ROLES,
   CATALOGUER_WRITE_ROLES,
-  STYLE_HOLD_ANY_STAGE_ROLES,
+  STYLE_HOLD_AFTER_SAMPLING_ROLES,
 } from '@/lib/userRoles';
 import { useDebounced } from '@/lib/useDebounced';
 import { formatStyleRef } from '@/lib/styleRef';
@@ -592,14 +592,14 @@ export default function StylesInFlightTable({
     setSearchParams(params, { replace: true });
   };
 
-  // Park gate (mirrors the BE): admin / cataloguer may park at ANY stage (a live
-  // style is pulled off the market); an approver (sampling_lead) may park
-  // during the sampling phase (draft or in_sampling). Parked/archived rows
-  // can't be parked again.
+  // Park gate (mirrors the BE): admin / cataloguer may park any style that isn't
+  // live; an approver (sampling_lead) may park during the sampling phase
+  // (draft or in_sampling).
   const canPark = (row: DashboardStyleRow) =>
     row.lifecycle !== 'parked' &&
     row.lifecycle !== 'archived' &&
-    (hasAnyRole(user, STYLE_HOLD_ANY_STAGE_ROLES) ||
+    row.lifecycle !== 'live' &&
+    (hasAnyRole(user, STYLE_HOLD_AFTER_SAMPLING_ROLES) ||
       ((row.lifecycle === 'draft' || row.lifecycle === 'in_sampling') &&
         hasAnyRole(user, APPROVER_ROLES)));
 

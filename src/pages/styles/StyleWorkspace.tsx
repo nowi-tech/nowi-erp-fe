@@ -62,6 +62,7 @@ import StartProductionDialog, {
   type StartProductionTarget,
 } from '@/components/production/StartProductionDialog';
 import { useAuth } from '@/context/auth';
+import { reviveMessage } from '@/lib/styleRevive';
 import {
   APPROVER_ROLES,
   ADMIN_ROLES,
@@ -69,7 +70,7 @@ import {
   PD_WRITE_ROLES,
   PRODUCTION_WRITE_ROLES,
   STYLE_EDIT_ROLES,
-  STYLE_HOLD_ANY_STAGE_ROLES,
+  STYLE_HOLD_AFTER_SAMPLING_ROLES,
   STYLE_REVIVE_ROLES,
   userAllRoles,
 } from '@/lib/userRoles';
@@ -437,10 +438,9 @@ export default function StyleWorkspace() {
     CATALOGUER_WRITE_ROLES.includes(r),
   );
 
-  // Park gate (mirrors the BE): admin / cataloguer may park at ANY stage (a live
-  // style is pulled off the market); a sampling approver (sampling_lead) may park
-  // during the sampling phase (draft or in_sampling). Parking a parked/archived
-  // style is a no-op.
+  // Park gate (mirrors the BE): admin / cataloguer may park any style that isn't
+  // live; a sampling approver (sampling_lead) may park during the sampling phase
+  // (draft or in_sampling).
   const isAdmin = roles.includes('admin');
   const isApprover = roles.some((r) => APPROVER_ROLES.includes(r));
   const inSamplingPhase =
@@ -448,7 +448,8 @@ export default function StyleWorkspace() {
   const canPark =
     style.lifecycle !== 'parked' &&
     style.lifecycle !== 'archived' &&
-    (roles.some((r) => STYLE_HOLD_ANY_STAGE_ROLES.includes(r)) ||
+    style.lifecycle !== 'live' &&
+    (roles.some((r) => STYLE_HOLD_AFTER_SAMPLING_ROLES.includes(r)) ||
       (inSamplingPhase && isApprover));
   const canRevive =
     style.lifecycle === 'parked' && roles.some((r) => STYLE_REVIVE_ROLES.includes(r));
@@ -1156,14 +1157,10 @@ export default function StyleWorkspace() {
         }}
       />
 
-      {/* Revive confirmation — reviving resets sampling state. */}
       <ConfirmDialog
         open={reviveConfirmOpen}
         title={t('admin.styles.revive.title', { defaultValue: 'Revive style?' })}
-        message={t('admin.styles.revive.body', {
-          defaultValue:
-            'This resets sampling and cataloguing progress and starts the style again.',
-        })}
+        message={reviveMessage(t, style)}
         confirmLabel={t('admin.styles.workspace.revive', {
           defaultValue: 'Revive',
         })}
