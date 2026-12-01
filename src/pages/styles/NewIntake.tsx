@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { ChevronRight } from 'lucide-react';
@@ -59,18 +59,21 @@ export default function NewIntake() {
 
   const formRef = useRef<StyleIntakeFormHandle>(null);
 
-  // Load master data once.
-  useEffect(() => {
-    void Promise.all([
-      listFabrics().catch(() => [] as Fabric[]),
-      listCategories().catch(() => [] as CategoryWithStyleCode[]),
-      listCollections().catch(() => [] as Collection[]),
-    ]).then(([fb, cats, cols]) => {
-      setFabrics(fb);
-      setCategories(cats);
-      setCollections(cols);
-    });
+  const [loadFailed, setLoadFailed] = useState(false);
+  const loadLists = useCallback(async () => {
+    const [fb, cats, cols] = await Promise.allSettled([
+      listFabrics(),
+      listCategories(),
+      listCollections(),
+    ]);
+    if (fb.status === 'fulfilled') setFabrics(fb.value);
+    if (cats.status === 'fulfilled') setCategories(cats.value);
+    if (cols.status === 'fulfilled') setCollections(cols.value);
+    setLoadFailed([fb, cats, cols].some((r) => r.status === 'rejected'));
   }, []);
+  useEffect(() => {
+    void loadLists();
+  }, [loadLists]);
 
   const save = async (mode: 'draft' | 'submit') => {
     if (!valid) {
@@ -154,6 +157,17 @@ export default function NewIntake() {
         </h1>
       </header>
 
+
+      {loadFailed && (
+        <div className="mt-3 flex items-center justify-between gap-3 rounded-[var(--radius-md)] border border-[var(--status-stuck-ink)]/30 bg-[var(--status-stuck-bg)] px-3 py-2 text-[13px] text-[var(--status-stuck-ink)]">
+          {t('admin.styles.intake.listsFailed', {
+            defaultValue: "Couldn't load the category, fabric and collection lists.",
+          })}
+          <Button variant="outline" size="sm" onClick={() => void loadLists()}>
+            {t('admin.styles.intake.retry', { defaultValue: 'Retry' })}
+          </Button>
+        </div>
+      )}
 
       {err && (
         <div className="mt-3 rounded-[var(--radius-md)] border border-[var(--status-stuck-ink)]/30 bg-[var(--status-stuck-bg)] px-3 py-2 text-[13px] text-[var(--status-stuck-ink)]">
