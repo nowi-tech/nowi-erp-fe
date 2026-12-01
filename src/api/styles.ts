@@ -259,7 +259,7 @@ export async function archiveStyle(styleId: number): Promise<void> {
   await apiClient.post(`/api/styles/${styleId}/archive`);
 }
 
-/** Hard delete — requires admin / production_lead on the BE. */
+/** Hard delete — admin only; the server refuses a style that has been used. */
 export async function hardDeleteStyle(styleId: number): Promise<void> {
   await apiClient.delete(`/api/styles/${styleId}`);
 }
