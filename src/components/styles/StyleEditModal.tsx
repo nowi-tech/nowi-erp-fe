@@ -51,6 +51,7 @@ export default function StyleEditModal({
   const [valid, setValid] = useState(false);
   const [saving, setSaving] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  const [categoriesFailed, setCategoriesFailed] = useState(false);
   const [fabrics, setFabrics] = useState<Fabric[]>([]);
   const [categories, setCategories] = useState<CategoryWithStyleCode[]>([]);
   const [collections, setCollections] = useState<Collection[]>([]);
@@ -65,8 +66,11 @@ export default function StyleEditModal({
     }
     if (categories.length === 0) {
       void listCategories()
-        .then(setCategories)
-        .catch(() => setCategories([]));
+        .then((list) => {
+          setCategories(list);
+          setCategoriesFailed(false);
+        })
+        .catch(() => setCategoriesFailed(true));
     }
     if (collections.length === 0) {
       void listCollections()
@@ -137,9 +141,12 @@ export default function StyleEditModal({
       }
       footer={
         <>
-          {err && (
+          {(err || categoriesFailed) && (
             <span className="mr-auto text-xs text-[var(--status-stuck-ink)] truncate">
-              {err}
+              {err ??
+                t('admin.styles.drawer.categoriesFailed', {
+                  defaultValue: "Couldn't load the categories. Close this and open it again.",
+                })}
             </span>
           )}
           <Button
