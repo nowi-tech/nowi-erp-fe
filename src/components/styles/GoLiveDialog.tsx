@@ -20,7 +20,6 @@ export const GO_LIVE_CHANNELS: ChannelName[] = [
 /**
  * "Add marketplace listings" dialog — pick channels + paste each public listing
  * URL. Recorded as prepared listings; they go live once EasyEcom is marked done.
- * MRP is no longer per-channel — it's a single per-style value edited elsewhere.
  */
 export default function GoLiveDialog({
   open,
