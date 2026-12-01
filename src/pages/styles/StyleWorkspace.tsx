@@ -7,6 +7,7 @@ import {
   Pause,
   Pencil,
   Plus,
+  Trash2,
   Upload,
   CheckCircle2,
   ExternalLink,
@@ -39,6 +40,7 @@ import {
   getStyle,
   parkStyle,
   reviveStyle,
+  hardDeleteStyle,
   sampleApproveStyle,
   startDraft,
   patchStyle,
@@ -57,6 +59,7 @@ import type {
   StyleAuditLog,
   StyleChannelListing,
 } from '@/api/types';
+import { apiErrorMessage } from '@/api/apiClient';
 import { useAuth } from '@/context/auth';
 import {
   APPROVER_ROLES,
@@ -277,6 +280,7 @@ export default function StyleWorkspace() {
   // design out of the pipeline, then open ParkDialog to capture the
   // reason. Drafts skip this and open ParkDialog directly.
   const [reviveConfirmOpen, setReviveConfirmOpen] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
   // Colour family (siblings sharing this style's familyCode). Sourced from
   // the BE colour-group resolver, NOT parent.colourVariants — so opening
   // Add-Colour from a SIBLING (not the root) still sees the whole family.
@@ -333,6 +337,21 @@ export default function StyleWorkspace() {
       await load();
     } catch {
       toast.show('Action failed.', 'error');
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const onDelete = async () => {
+    if (!style) return;
+    setDeleteOpen(false);
+    setBusy('delete');
+    try {
+      await hardDeleteStyle(style.id);
+      toast.show(t('admin.styles.workspace.deletedToast', { defaultValue: '{{name}} deleted.', name: formatStyleRef(style) }), 'success');
+      navigate(backTo, { replace: true });
+    } catch (e) {
+      toast.show(apiErrorMessage(e) ?? t('admin.styles.workspace.deleteError', { defaultValue: 'Could not delete the style.' }), 'error');
     } finally {
       setBusy(null);
     }
@@ -842,6 +861,7 @@ export default function StyleWorkspace() {
               disabled={busy !== null}
               onClick={() => setParkOpen(true)}
             >
+              <Pause size={14} />
               {t('admin.styles.workspace.parkAction', {
                 defaultValue: 'Hold',
               })}
@@ -857,11 +877,21 @@ export default function StyleWorkspace() {
               {t('admin.styles.workspace.revive')}
             </Button>
           )}
+          {isAdmin && (
+            <Button
+              variant="destructive"
+              size="sm"
+              disabled={busy !== null}
+              onClick={() => setDeleteOpen(true)}
+            >
+              <Trash2 size={14} />
+              {t('admin.styles.workspace.delete', { defaultValue: 'Delete' })}
+            </Button>
+          )}
           {/* Send-back for corrections is no longer a separate button — it's
               the "corrections" verdict inside the Approve-sample dialog, so
               there's one sign-off path (the popup). */}
           {/* Start cataloguing — sample_approved → cataloguing (pending). */}
-              <Pause size={14} />
           {canStartCataloguing && (
             <Button
               variant="outline"
@@ -1105,7 +1135,21 @@ export default function StyleWorkspace() {
         }}
       />
 
-      {/* Park confirmation — captures the reason for the audit log. */}
+      <ConfirmDialog
+        open={deleteOpen}
+        title={t('admin.styles.workspace.deleteTitle', { defaultValue: 'Delete style' })}
+        message={t('admin.styles.workspace.deleteMsg', {
+          defaultValue: "Delete {{name}}? Its SKUs, fabric options, draft listings and history are removed too. This can't be undone.",
+          name: formatStyleRef(style),
+        })}
+        confirmLabel={t('admin.styles.workspace.delete', { defaultValue: 'Delete' })}
+        cancelLabel={t('common.cancel', { defaultValue: 'Cancel' })}
+        destructive
+        onCancel={() => setDeleteOpen(false)}
+        onConfirm={() => void onDelete()}
+      />
+
+      {/* Hold confirmation — captures the reason for the audit log. */}
       <ParkDialog
         open={parkOpen}
         busy={busy !== null}
