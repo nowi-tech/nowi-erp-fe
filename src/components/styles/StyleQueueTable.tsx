@@ -1,6 +1,6 @@
-import { useState, type ReactNode } from 'react';
+import { useState, type CSSProperties, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ChevronRight, ImageOff, Link2, Pause, Play } from 'lucide-react';
+import { ChevronRight, ImageOff } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -79,6 +79,8 @@ interface StyleQueueTableProps<R> {
   /** Drop the table's own card chrome (border / rounding / shadow) — used when
    *  the table is nested inside an outer panel that already provides them. */
   bare?: boolean;
+  /** Smallest table width (below lg / from lg), so a column without its own `width` can't be squeezed out. */
+  minWidth?: { base: string; lg: string };
 }
 
 export function StyleQueueTable<R>({
@@ -96,6 +98,7 @@ export function StyleQueueTable<R>({
   rowAccent,
   footerNote,
   bare = false,
+  minWidth,
 }: StyleQueueTableProps<R>) {
   // +1 for the trailing actions column when present.
   const colSpan = columns.length + (renderActions ? 1 : 0);
@@ -115,8 +118,13 @@ export function StyleQueueTable<R>({
         )}
       >
         <table
+          style={
+            minWidth &&
+            ({ '--table-min': minWidth.base, '--table-min-lg': minWidth.lg } as CSSProperties)
+          }
           className={cn(
             'w-full border-collapse text-left text-[13px]',
+            minWidth && 'min-w-[var(--table-min)] lg:min-w-[var(--table-min-lg)]',
             isFixed ? 'table-fixed' : 'whitespace-nowrap',
           )}
         >
@@ -559,56 +567,42 @@ export function LifecycleBadge({ lifecycle }: { lifecycle: StyleLifecycle }) {
 
 /* ── Action buttons ─────────── */
 
-/**
- * Filled-primary row action — the row's "next step" (Approve sample, Mark
- * EasyEcom done, Go live, …), with a caller-supplied label and optional icon,
- * so it reads as the action regardless of which lifecycle stage the row is in. Hold / Revive
- * use the outlined {@link SecondaryActionButton}.
- */
-export function PrimaryActionButton({
-  onClick,
-  children,
-  icon,
-}: {
-  onClick: () => void;
-  children: ReactNode;
-  icon?: ReactNode;
-}) {
-  return (
-    <Button
-      size="sm"
-      onClick={(e) => {
-        e.stopPropagation();
-        onClick();
-      }}
-    >
-      {icon}
-      {children}
-    </Button>
-  );
-}
+/** One colour per kind of work, the same wherever that action appears. */
+const ACTION_COLOURS = {
+  hold: 'bg-amber-700 hover:bg-amber-800',
+  revive: 'bg-lime-700 hover:bg-lime-800',
+  start: 'bg-slate-600 hover:bg-slate-700',
+  approveSample: 'bg-green-700 hover:bg-green-800',
+  startCataloguing: 'bg-cyan-700 hover:bg-cyan-800',
+  listings: 'bg-blue-700 hover:bg-blue-800',
+  easyecom: 'bg-violet-600 hover:bg-violet-700',
+  produce: 'bg-teal-700 hover:bg-teal-800',
+  addColour: 'bg-pink-700 hover:bg-pink-800',
+  delete: 'bg-red-600 hover:bg-red-700',
+} as const;
 
-export function SecondaryActionButton({
+export function ActionButton({
+  action,
   onClick,
-  icon,
+  disabled,
   children,
 }: {
+  action: keyof typeof ACTION_COLOURS;
   onClick: () => void;
-  icon?: 'hold' | 'revive' | 'link';
+  disabled?: boolean;
   children: ReactNode;
 }) {
   return (
     <Button
-      variant="outline"
-      size="sm"
+      variant="secondary"
+      size="xs"
+      disabled={disabled}
+      className={cn('text-white', ACTION_COLOURS[action])}
       onClick={(e) => {
         e.stopPropagation();
         onClick();
       }}
     >
-      {icon === 'hold' && <Pause size={14} />}
-      {icon === 'revive' && <Play size={14} />}
-      {icon === 'link' && <Link2 size={14} />}
       {children}
     </Button>
   );

@@ -35,6 +35,7 @@ const buttonVariants = cva(
       size: {
         default: 'h-11 px-4 py-2 text-[15px]',   // 44px tap target
         sm:      'h-9 px-3 text-[13px]',          // 36px — for admin density
+        xs:      'h-7 gap-1.5 px-2.5 text-xs',    // 28px — table rows, page-header actions
         lg:      'h-12 px-6 text-[15px]',         // 48px hero CTAs
         icon:    'h-11 w-11',
       },
