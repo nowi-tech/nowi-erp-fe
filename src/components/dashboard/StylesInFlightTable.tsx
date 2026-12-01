@@ -14,7 +14,6 @@ import {
   ChevronRight,
   ExternalLink,
   ImageOff,
-  Link2,
   Pencil,
 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
@@ -29,9 +28,7 @@ import {
   QueueTabs,
   StyleRefLink,
   ColourCell,
-  compactAge,
-  SecondaryActionButton,
-  PrimaryActionButton,
+  ActionButton,
   RowChevron,
   type QueueColumn,
 } from '@/components/styles/StyleQueueTable';
@@ -63,12 +60,8 @@ import {
   APPROVER_ROLES,
   ADMIN_ROLES,
   CATALOGUER_WRITE_ROLES,
-  PRODUCTION_WRITE_ROLES,
+  STYLE_HOLD_ANY_STAGE_ROLES,
 } from '@/lib/userRoles';
-import { createBatch, getStyleSizes } from '@/api/production';
-import StartProductionDialog, {
-  type StartProductionTarget,
-} from '@/components/production/StartProductionDialog';
 import { useDebounced } from '@/lib/useDebounced';
 import { formatStyleRef } from '@/lib/styleRef';
 import { sourceKind, sourceLabel } from '@/lib/styleSource';
@@ -147,7 +140,7 @@ const PAGE_SIZE = 50;
 // style edit — showing the dropdown here would just 403 on click.
 const INLINE_WRITE_ROLES = PD_WRITE_ROLES;
 
-// Cost + MRP are pricing data, not design details — they stay on the PD editor
+// Cost is pricing data, not a design detail — it stays on the PD editor
 // set. `cataloguer` edits a style's specs, never what it costs to make.
 const MONEY_WRITE_ROLES = PD_WRITE_ROLES;
 
@@ -348,36 +341,6 @@ export function HoverTip({
   );
 }
 
-/**
- * Two-line metric cell — a bold primary line ("2d live") + a muted "Upd: Xd
- * ago" subline. Used by the go-to-market tabs where the row's age-in-state is
- * the at-a-glance signal.
- */
-function MetricCell({
-  primaryIso,
-  primarySuffix,
-  updatedIso,
-}: {
-  primaryIso: string | null;
-  primarySuffix: string;
-  updatedIso: string;
-}) {
-  const { t } = useTranslation();
-  return (
-    <div className="flex flex-col leading-tight">
-      <span className="font-bold text-[var(--color-foreground)] tabular-nums">
-        {primaryIso ? `${compactAge(primaryIso)} ${primarySuffix}` : '—'}
-      </span>
-      <span className="text-[11px] text-[var(--color-muted-foreground)]">
-        {t('dashboard.table.updatedAgo', {
-          age: compactAge(updatedIso),
-          defaultValue: `Upd: ${compactAge(updatedIso)}`,
-        })}
-      </span>
-    </div>
-  );
-}
-
 /** ₹ with Indian-grouping, no decimals when whole (₹1,200 / ₹1,200.50). */
 function formatInr(value: number): string {
   return `₹${value.toLocaleString('en-IN', {
@@ -391,7 +354,7 @@ const isHttpUrl = (u?: string | null): u is string =>
   !!u && /^https?:\/\//i.test(u);
 
 /**
- * Inline-editable price cell (cost or MRP). Writers click to edit (Enter/blur
+ * Inline-editable cost-price cell. Writers click to edit (Enter/blur
  * saves, Escape cancels); an empty cell shows an "Add" affordance. Interactions
  * stop row-click propagation so editing never navigates into the style.
  */
@@ -629,14 +592,14 @@ export default function StylesInFlightTable({
     setSearchParams(params, { replace: true });
   };
 
-  // Park gate (mirrors the BE): an admin may park at ANY stage (a live style is
-  // pulled off the market); a non-admin approver (e.g. sampling_lead) may park
+  // Park gate (mirrors the BE): admin / cataloguer may park at ANY stage (a live
+  // style is pulled off the market); an approver (sampling_lead) may park
   // during the sampling phase (draft or in_sampling). Parked/archived rows
   // can't be parked again.
   const canPark = (row: DashboardStyleRow) =>
     row.lifecycle !== 'parked' &&
     row.lifecycle !== 'archived' &&
-    (hasAnyRole(user, ADMIN_ROLES) ||
+    (hasAnyRole(user, STYLE_HOLD_ANY_STAGE_ROLES) ||
       ((row.lifecycle === 'draft' || row.lifecycle === 'in_sampling') &&
         hasAnyRole(user, APPROVER_ROLES)));
 
@@ -666,38 +629,6 @@ export default function StylesInFlightTable({
   // Non-writers see read-only cells.
   const canWriteInline = hasAnyRole(user, INLINE_WRITE_ROLES);
   const canEditMoney = hasAnyRole(user, MONEY_WRITE_ROLES);
-  // A live style can be pushed onto the floor without waiting for the forecast
-  // to flag it. Style-origin: no suggested quantities to compare against.
-  const canProduce = hasAnyRole(user, PRODUCTION_WRITE_ROLES);
-  const [produceTarget, setProduceTarget] = useState<StartProductionTarget | null>(null);
-  const [produceBusy, setProduceBusy] = useState(false);
-
-  const openProduce = async (row: DashboardStyleRow) => {
-    setProduceBusy(true);
-    try {
-      const s = await getStyleSizes(row.id);
-      setProduceTarget({
-        origin: 'style',
-        styleId: s.styleId,
-        styleRef: s.styleRef,
-        name: s.name ?? row.workingName ?? null,
-        imageUrl: s.imageUrl,
-        sizes: s.sizes.map((z) => ({ sku: z.sku, size: z.size, suggestedQty: null })),
-      });
-    } catch {
-      // A style with no active per-size SKUs 400s here — say so rather than
-      // leaving the button looking dead.
-      toast.show(
-        t('admin.production.sizesFailed', {
-          defaultValue: "Couldn't load this style's sizes.",
-        }),
-        'error',
-      );
-    } finally {
-      setProduceBusy(false);
-    }
-  };
-
   // The cataloguing write (Mark EasyEcom done) admits the narrow `cataloguer`
   // too — its whole remit. A superset of PD writers; NOT the sampling dropdown.
   const canCataloguingWrite = hasAnyRole(user, CATALOGUER_WRITE_ROLES);
@@ -861,33 +792,6 @@ export default function StylesInFlightTable({
       });
   };
 
-  // Inline MRP edit — single per-style value, editable any stage. Same optimistic
-  // PATCH pattern as costPrice.
-  const changeMrp = (row: DashboardStyleRow, next: number) => {
-    const prev = row.mrp;
-    setRows((rs) =>
-      rs.map((r) => (r.id === row.id ? { ...r, mrp: next } : r)),
-    );
-    patchStyle(row.id, { mrp: next })
-      .then(() => {
-        toast.show(
-          t('dashboard.table.toast.mrpSaved', { defaultValue: 'MRP saved.' }),
-          'success',
-        );
-      })
-      .catch(() => {
-        setRows((rs) =>
-          rs.map((r) => (r.id === row.id ? { ...r, mrp: prev } : r)),
-        );
-        toast.show(
-          t('dashboard.table.toast.mrpError', {
-            defaultValue: 'Could not save MRP.',
-          }),
-          'error',
-        );
-      });
-  };
-
   // Sample sign-off (Approval #2) — approver-only, opens the shared verdict
   // dialog (same as the workspace). Only in_sampling, non-china-import rows.
   const canSampleApprove = (row: DashboardStyleRow) =>
@@ -978,9 +882,8 @@ export default function StylesInFlightTable({
   };
 
   // Row action cluster — the "next step" for the row's lifecycle (Park rides
-  // alongside). Rendered as a COLUMN placed just before Metrics (see
-  // actionsColumn) rather than the table's trailing slot, so the buttons stay
-  // visible without horizontal-scrolling to the far right on the wider tabs.
+  // alongside). Rendered as the last COLUMN (see actionsColumn), which pins
+  // itself to the visible edge on the wider tabs.
   const renderRowActions = (row: DashboardStyleRow): ReactNode => {
     const park = canPark(row);
     const sampleApprove = canSampleApprove(row);
@@ -988,16 +891,9 @@ export default function StylesInFlightTable({
     const startCat = canStartCataloguing(row);
     const markEasyecom = canMarkEasyecom(row);
     const addListings = canAddListings(row);
-    // A cataloguing style with no channel listed yet can't mark EasyEcom
-    // done (BE 400s). "Add listings" is the real next step, so it leads
-    // as the PRIMARY button; once a channel is listed, "Mark EasyEcom
-    // done" takes over the primary slot and Add listings drops to ghost.
-    const needsListing =
-      row.lifecycle === 'cataloguing' && !hasListedChannel(row);
     // Live rows get a "Channel" affordance (manage channels in the
     // workspace) for those who can't add listings inline.
     const channel = row.lifecycle === 'live';
-    const produce = canProduce && row.lifecycle === 'live';
     if (
       !park &&
       !sampleApprove &&
@@ -1005,77 +901,58 @@ export default function StylesInFlightTable({
       !startCat &&
       !markEasyecom &&
       !addListings &&
-      !channel &&
-      !produce
+      !channel
     ) {
       return <RowChevron />;
     }
     return (
       <>
-        {produce && (
-          <PrimaryActionButton onClick={() => void openProduce(row)}>
-            {t('admin.production.addToPipeline', {
-              defaultValue: 'Add to production pipeline',
-            })}
-          </PrimaryActionButton>
-        )}
         {park && (
-          <SecondaryActionButton icon="hold" onClick={() => setParkTarget(row)}>
+          <ActionButton action="hold" onClick={() => setParkTarget(row)}>
             {t('dashboard.table.actions.park')}
-          </SecondaryActionButton>
+          </ActionButton>
         )}
         {startDraftRow && (
-          <PrimaryActionButton onClick={() => doStartDraft(row)}>
+          <ActionButton action="start" onClick={() => doStartDraft(row)}>
             {t('dashboard.table.actions.startDraft', { defaultValue: 'Start' })}
-          </PrimaryActionButton>
+          </ActionButton>
         )}
         {startCat && (
-          <PrimaryActionButton onClick={() => doStartCataloguing(row)}>
+          <ActionButton action="startCataloguing" onClick={() => doStartCataloguing(row)}>
             {t('dashboard.table.actions.startCataloguing', {
               defaultValue: 'Start cataloguing',
             })}
-          </PrimaryActionButton>
+          </ActionButton>
         )}
         {sampleApprove && (
-          <PrimaryActionButton onClick={() => setSampleApproveTarget(row)}>
+          <ActionButton action="approveSample" onClick={() => setSampleApproveTarget(row)}>
             {t('dashboard.table.actions.approveSample', {
               defaultValue: 'Approve sample',
             })}
-          </PrimaryActionButton>
+          </ActionButton>
         )}
         {/* Cataloguing → live: list channels first, then EasyEcom-done
-            auto-promotes them live. Leads as PRIMARY until a channel is
-            listed (when Mark EasyEcom done becomes the primary). */}
-        {addListings &&
-          (needsListing ? (
-            <PrimaryActionButton
-              icon={<Link2 size={14} />}
-              onClick={() => openListings(row)}
-            >
-              {t('dashboard.table.actions.addListings', {
-                defaultValue: 'Add listings',
-              })}
-            </PrimaryActionButton>
-          ) : (
-            <SecondaryActionButton icon="link" onClick={() => openListings(row)}>
-              {t('dashboard.table.actions.addListings', {
-                defaultValue: 'Add listings',
-              })}
-            </SecondaryActionButton>
-          ))}
-        {markEasyecom && (
-          <PrimaryActionButton onClick={() => markEasyecomDone(row)}>
-            {t('dashboard.table.actions.markEasyecom', {
-              defaultValue: 'Mark EasyEcom done',
+            auto-promotes them live. */}
+        {addListings && (
+          <ActionButton action="listings" onClick={() => openListings(row)}>
+            {t('dashboard.table.actions.addListings', {
+              defaultValue: 'Add listings',
             })}
-          </PrimaryActionButton>
+          </ActionButton>
+        )}
+        {markEasyecom && (
+          <ActionButton action="easyecom" onClick={() => markEasyecomDone(row)}>
+            {t('dashboard.table.actions.markEasyecom', {
+              defaultValue: 'EE done',
+            })}
+          </ActionButton>
         )}
         {channel && !addListings && (
-          <SecondaryActionButton icon="link" onClick={() => openStyle(row)}>
+          <ActionButton action="listings" onClick={() => openStyle(row)}>
             {t('dashboard.table.actions.channel', {
               defaultValue: 'Channel',
             })}
-          </SecondaryActionButton>
+          </ActionButton>
         )}
       </>
     );
@@ -1084,16 +961,18 @@ export default function StylesInFlightTable({
   const actionsColumn: QueueColumn<DashboardStyleRow> = {
     key: 'actions',
     header: '',
-    width: '240px',
-    align: 'right',
+    // Pinned to the visible edge so a narrow screen never cuts the buttons off.
+    className:
+      'md:sticky md:right-0 bg-[var(--color-surface)] group-hover:bg-[var(--color-muted)] group-focus-within:bg-[var(--color-muted)]',
+    headerClassName: 'md:sticky md:right-0 bg-[var(--color-surface-2)]',
     cell: (row) => (
-      <div className="flex flex-wrap items-center justify-end gap-2">
+      <div className="flex flex-wrap items-center gap-1.5">
         {renderRowActions(row)}
       </div>
     ),
   };
 
-  // ── Shared grammar: IMG · Style/Name · [context] · Status · Metrics ──
+  // ── Shared grammar: IMG · Style/Name · [context] · Status ──
   // A thumbnail in its own narrow column (split out of the Style cell).
   const imgColumn: QueueColumn<DashboardStyleRow> = {
     key: 'img',
@@ -1114,11 +993,11 @@ export default function StylesInFlightTable({
     header: t('dashboard.table.columns.styleName', {
       defaultValue: 'Style ID / Name',
     }),
-    width: '168px',
+    width: '160px',
     cell: (row) => (
       // Cap the name block at a fixed width so a long working name truncates
       // instead of stretching the column on wide screens.
-      <div className="flex max-w-[146px] min-w-0 flex-col">
+      <div className="flex max-w-[128px] min-w-0 flex-col">
         <StyleRefLink style={row} onClick={() => openStyle(row)} />
         {row.workingName && (
           <TruncText
@@ -1141,7 +1020,7 @@ export default function StylesInFlightTable({
   const statusColumn: QueueColumn<DashboardStyleRow> = {
     key: 'status',
     header: t('dashboard.table.columns.status', { defaultValue: 'Status' }),
-    width: '136px',
+    width: '128px',
     cell: (row) => {
       const channelName = (c: string) =>
         t(`dashboard.table.channels.${c}` as const, { defaultValue: c });
@@ -1259,71 +1138,6 @@ export default function StylesInFlightTable({
     },
   };
 
-  // Metrics cell — "time in current state" (bold) + "Upd: Xd". The primary
-  // milestone + suffix follow the ROW's lifecycle (so it's right on the mixed
-  // All tab too), not the active tab.
-  const metricInfo = (
-    row: DashboardStyleRow,
-  ): { iso: string | null; suffix: string } => {
-    switch (row.lifecycle) {
-      case 'live':
-        return {
-          iso: row.wentLiveAt,
-          suffix: t('dashboard.table.metricSuffix.live', {
-            defaultValue: 'live',
-          }),
-        };
-      case 'cataloguing':
-        return {
-          iso: row.sampleApprovedAt,
-          suffix: t('dashboard.table.metricSuffix.cataloguing', {
-            defaultValue: 'in cat.',
-          }),
-        };
-      case 'in_sampling':
-        return {
-          iso: row.approvedAt,
-          suffix: t('dashboard.table.metricSuffix.sampling', {
-            defaultValue: 'sampling',
-          }),
-        };
-      case 'sample_approved':
-        return {
-          iso: row.sampleApprovedAt,
-          suffix: t('dashboard.table.metricSuffix.ready', {
-            defaultValue: 'ready',
-          }),
-        };
-      case 'draft':
-        return {
-          iso: row.createdAt,
-          suffix: t('dashboard.table.metricSuffix.draft', {
-            defaultValue: 'old',
-          }),
-        };
-      default:
-        return { iso: row.updatedAt, suffix: '' };
-    }
-  };
-  const metricsColumn: QueueColumn<DashboardStyleRow> = {
-    key: 'metrics',
-    header: t('dashboard.table.columns.metrics', { defaultValue: 'Metrics' }),
-    width: '116px',
-    align: 'right',
-    cell: (row) => {
-      const m = metricInfo(row);
-      return (
-        <div className="flex justify-end">
-          <MetricCell
-            primaryIso={m.iso}
-            primarySuffix={m.suffix}
-            updatedIso={row.updatedAt}
-          />
-        </div>
-      );
-    },
-  };
-
   // Stage column — for the Sampling tab. The inline-editable sampling-status
   // dropdown for in_sampling rows (PD writers); a read-only stage badge else.
   const stageColumn: QueueColumn<DashboardStyleRow> = {
@@ -1375,7 +1189,7 @@ export default function StylesInFlightTable({
   const costColumn: QueueColumn<DashboardStyleRow> = {
     key: 'cost',
     header: t('dashboard.table.columns.cost', { defaultValue: 'Cost' }),
-    width: '120px',
+    width: '92px',
     cell: (row) => (
       <PriceCell
         value={row.costPrice}
@@ -1389,28 +1203,11 @@ export default function StylesInFlightTable({
     ),
   };
 
-  // MRP — single per-style selling price, inline-editable for PD writers at any
-  // stage (like cost). Shown on every tab except Cataloguing.
-  const mrpColumn: QueueColumn<DashboardStyleRow> = {
-    key: 'mrp',
-    header: t('dashboard.table.columns.mrp', { defaultValue: 'MRP' }),
-    width: '110px',
-    cell: (row) => (
-      <PriceCell
-        value={row.mrp}
-        canEdit={canEditMoney}
-        editTitle={t('dashboard.table.editMrp', { defaultValue: 'Edit MRP' })}
-        addLabel={t('dashboard.table.addMrp', { defaultValue: 'Add' })}
-        onSave={(n) => changeMrp(row, n)}
-      />
-    ),
-  };
-
   // Colour swatch + name — context column for the draft / all views.
   const colourColumn: QueueColumn<DashboardStyleRow> = {
     key: 'colour',
     header: t('dashboard.table.columns.colour', { defaultValue: 'Colour' }),
-    width: '150px',
+    width: '110px',
     className: 'hidden sm:table-cell',
     headerClassName: 'hidden sm:table-cell',
     cell: (row) => <ColourCell name={row.primaryColour} />,
@@ -1423,7 +1220,7 @@ export default function StylesInFlightTable({
     header: t('dashboard.table.columns.collection', {
       defaultValue: 'Collection',
     }),
-    width: '150px',
+    width: '130px',
     className: 'hidden lg:table-cell',
     headerClassName: 'hidden lg:table-cell',
     cell: (row) =>
@@ -1457,7 +1254,7 @@ export default function StylesInFlightTable({
   };
 
   // Default grammar (All · Needs attention · Draft): IMG · Style/Name · Type ·
-  // Collection · Colour · Status · Metrics — same shared cells as every other tab.
+  // Collection · Colour · Status — same shared cells as every other tab.
   const defaultColumns: QueueColumn<DashboardStyleRow>[] = [
     imgColumn,
     styleNameColumn,
@@ -1466,9 +1263,7 @@ export default function StylesInFlightTable({
     colourColumn,
     statusColumn,
     costColumn,
-    mrpColumn,
     actionsColumn,
-    metricsColumn,
   ];
 
   // Marketplace — pure per-channel STATUS. Each LIVE channel shows a "View now"
@@ -1539,7 +1334,7 @@ export default function StylesInFlightTable({
   };
 
   // Sampling tab — IMG · Style/Name · Collection · Colour · Stage (inline
-  // editor) · Cost · MRP · Metrics. Stage IS the status here (every row is
+  // editor) · Cost. Stage IS the status here (every row is
   // mid-sampling, so a lifecycle pill would say the same thing on every row);
   // the editable sub-stage is what matters, so no separate Status column.
   const samplingColumns: QueueColumn<DashboardStyleRow>[] = [
@@ -1550,13 +1345,11 @@ export default function StylesInFlightTable({
     colourColumn,
     stageColumn,
     costColumn,
-    mrpColumn,
     actionsColumn,
-    metricsColumn,
   ];
 
   // Cataloguing tab — IMG · Style/Name · Type · Collection · Colour · Status ·
-  // Cost · Metrics. Status is the go-live ladder (Listings pending → Ready to publish).
+  // Cost. Status is the go-live ladder (Listings pending → Ready to publish).
   const cataloguingColumns: QueueColumn<DashboardStyleRow>[] = [
     imgColumn,
     styleNameColumn,
@@ -1566,10 +1359,9 @@ export default function StylesInFlightTable({
     statusColumn,
     costColumn,
     actionsColumn,
-    metricsColumn,
   ];
 
-  // Live tab — cataloguing's columns plus MRP and Marketplace, which lists the
+  // Live tab — cataloguing's columns plus Marketplace, which lists the
   // live channels with their "View now" links.
   const liveColumns: QueueColumn<DashboardStyleRow>[] = [
     imgColumn,
@@ -1580,9 +1372,7 @@ export default function StylesInFlightTable({
     statusColumn,
     marketplaceColumn,
     costColumn,
-    mrpColumn,
     actionsColumn,
-    metricsColumn,
   ];
 
   const columns =
@@ -1593,6 +1383,8 @@ export default function StylesInFlightTable({
         : tab === 'sampling'
           ? samplingColumns
           : defaultColumns;
+  const sumWidths = (cols: QueueColumn<DashboardStyleRow>[]) =>
+    `calc(${cols.map((c) => c.width ?? '205px').join(' + ')})`;
 
   // "Showing X–Y of Z" + prev/next — rendered both above and below the table
   // (the bottom copy saves a scroll-back-up after working a full page).
@@ -1695,6 +1487,11 @@ export default function StylesInFlightTable({
 
         <StyleQueueTable<DashboardStyleRow>
           bare
+          // The action column takes what's left, never less than 205px.
+          minWidth={{
+            base: sumWidths(columns.filter((c) => !c.className?.includes('lg:table-cell'))),
+            lg: sumWidths(columns),
+          }}
           columns={columns}
           rows={rows}
           getRowKey={(row) => row.id}
@@ -1788,34 +1585,6 @@ export default function StylesInFlightTable({
           sampleApproveBusy ? undefined : setSampleApproveTarget(null)
         }
         onConfirm={confirmSampleApprove}
-      />
-      <StartProductionDialog
-        open={produceTarget !== null}
-        busy={produceBusy}
-        target={produceTarget}
-        onClose={() => setProduceTarget(null)}
-        onConfirm={(body) => {
-          setProduceBusy(true);
-          void createBatch(body)
-            .then(() => {
-              setProduceTarget(null);
-              toast.show(
-                t('admin.production.started', { defaultValue: 'Production started.' }),
-              );
-              // Starting from the dashboard creates a planning batch — land on
-              // the Planning tab where it actually shows.
-              navigate('/admin/production?tab=planning');
-            })
-            .catch(() =>
-              toast.show(
-                t('admin.production.startFailed', {
-                  defaultValue: "Couldn't start production.",
-                }),
-                'error',
-              ),
-            )
-            .finally(() => setProduceBusy(false));
-        }}
       />
     </div>
   );

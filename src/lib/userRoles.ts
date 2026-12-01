@@ -109,14 +109,19 @@ export const CATALOGUER_WRITE_ROLES: readonly UserRole[] = [
  *
  * Kept separate from {@link CATALOGUER_WRITE_ROLES} (identical members today)
  * so "create + catalogue" and "edit a style" can diverge without one silently
- * widening the other. Scope is the Style record ONLY — variants, inspections,
- * archive and park/revive stay on {@link PD_WRITE_ROLES}, sign-off on
- * {@link APPROVER_ROLES}.
+ * widening the other. Scope is the Style record ONLY — variants, inspections
+ * and archive stay on {@link PD_WRITE_ROLES}, sign-off on {@link APPROVER_ROLES}.
  */
 export const STYLE_EDIT_ROLES: readonly UserRole[] = [
   ...PD_WRITE_ROLES,
   'cataloguer',
 ];
+
+/** Reviving a held style. Mirrors the BE `STYLE_REVIVE_ROLES`. */
+export const STYLE_REVIVE_ROLES: readonly UserRole[] = [...PD_WRITE_ROLES, 'cataloguer'];
+
+/** Holding a style at any stage; approvers may hold only during sampling. Mirrors the BE. */
+export const STYLE_HOLD_ANY_STAGE_ROLES: readonly UserRole[] = ['admin', 'cataloguer'];
 
 /**
  * Roles allowed to FILE a design intake (the "Submit design" CTA + the
@@ -162,7 +167,7 @@ export const FABRIC_STOCK_CHECK_ROLES: readonly UserRole[] = ['admin', 'fabric_m
 /**
  * Roles allowed to START a production batch and move it through the floor
  * stages. Mirrors the BE `PRODUCTION_WRITE_ROLES`. Gates the "Add to production
- * pipeline" buttons (Inventory Health rows + the dashboard live tab) and the
+ * pipeline" buttons (Inventory Health rows + the style page) and the
  * stage dropdown / record-output action on the Production board.
  *
  * Deliberately NOT the PD set: `production_editor` is absent from

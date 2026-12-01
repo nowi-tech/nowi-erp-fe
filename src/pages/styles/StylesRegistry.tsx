@@ -13,8 +13,7 @@ import {
   ColourCell,
   ApproverOrPanelCell,
   AgeCell,
-  SecondaryActionButton,
-  PrimaryActionButton,
+  ActionButton,
   RowChevron,
   Thumbnail,
   type QueueColumn,
@@ -393,30 +392,30 @@ export default function StylesRegistry() {
       return (
         <>
           {canRevive && (
-            <SecondaryActionButton icon="revive" onClick={() => onRowRevive(row)}>
+            <ActionButton action="revive" onClick={() => onRowRevive(row)}>
               {t('admin.styles.table.rowActions.revive', {
                 defaultValue: 'Revive',
               })}
-            </SecondaryActionButton>
+            </ActionButton>
           )}
           {canPark && (
-            <SecondaryActionButton icon="hold" onClick={() => onRowPark(row)}>
+            <ActionButton action="hold" onClick={() => onRowPark(row)}>
               {t('admin.styles.table.rowActions.park', { defaultValue: 'Hold' })}
-            </SecondaryActionButton>
+            </ActionButton>
           )}
           {canStartCataloguing && (
-            <PrimaryActionButton onClick={() => onRowStartCataloguing(row)}>
+            <ActionButton action="startCataloguing" onClick={() => onRowStartCataloguing(row)}>
               {t('admin.styles.table.rowActions.startCataloguing', {
                 defaultValue: 'Start cataloguing',
               })}
-            </PrimaryActionButton>
+            </ActionButton>
           )}
           {canSampleApprove && (
-            <PrimaryActionButton onClick={() => onRowSampleApprove(row)}>
+            <ActionButton action="approveSample" onClick={() => onRowSampleApprove(row)}>
               {t('admin.styles.table.rowActions.approveSample', {
                 defaultValue: 'Approve sample',
               })}
-            </PrimaryActionButton>
+            </ActionButton>
           )}
         </>
       );

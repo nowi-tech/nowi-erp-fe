@@ -33,8 +33,8 @@ interface Props {
   /**
    * True when the style has already passed Approval #1 (lifecycle past
    * `draft`). Re-parking a committed design is restricted to admins +
-   * sampling leads (enforced on the BE); we surface a warning so the
-   * lead knows this pulls the style out of the pipeline.
+   * cataloguers (enforced on the BE); we surface a warning so they
+   * know this pulls the style out of the pipeline.
    */
   approved?: boolean;
   onClose: () => void;
@@ -145,7 +145,7 @@ export default function ParkDialog({
           <span>
             {t('admin.styles.park.approvedWarning', {
               defaultValue:
-                'This style is past sampling — holding pulls it out of the pipeline. Only admins can do this.',
+                'This style is past sampling — holding pulls it out of the pipeline. Only admins and cataloguers can do this.',
             })}
           </span>
         </div>

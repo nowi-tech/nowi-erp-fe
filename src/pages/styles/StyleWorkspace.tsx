@@ -4,18 +4,14 @@ import { useTranslation } from 'react-i18next';
 import {
   ArrowLeft,
   Clock,
-  Pause,
   Pencil,
   Plus,
-  Trash2,
   Upload,
   CheckCircle2,
   ExternalLink,
-  Link2,
   PackageCheck,
   PackageX,
   Store,
-  HeartPulse,
 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -24,6 +20,7 @@ import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { Textarea } from '@/components/ui/textarea';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useToast } from '@/components/ui/toast';
+import { ActionButton } from '@/components/styles/StyleQueueTable';
 import SamplingPipelineStepper from '@/components/styles/SamplingPipelineStepper';
 import StyleImagePanel from '@/components/styles/StyleImagePanel';
 import FabricSwatchThumb from '@/components/styles/FabricSwatchThumb';
@@ -60,13 +57,20 @@ import type {
   StyleChannelListing,
 } from '@/api/types';
 import { apiErrorMessage } from '@/api/apiClient';
+import { createBatch, getStyleSizes } from '@/api/production';
+import StartProductionDialog, {
+  type StartProductionTarget,
+} from '@/components/production/StartProductionDialog';
 import { useAuth } from '@/context/auth';
 import {
   APPROVER_ROLES,
   ADMIN_ROLES,
   CATALOGUER_WRITE_ROLES,
   PD_WRITE_ROLES,
+  PRODUCTION_WRITE_ROLES,
   STYLE_EDIT_ROLES,
+  STYLE_HOLD_ANY_STAGE_ROLES,
+  STYLE_REVIVE_ROLES,
   userAllRoles,
 } from '@/lib/userRoles';
 import { cn } from '@/lib/utils';
@@ -126,8 +130,8 @@ const safeHref = (raw: string): string | null => {
 };
 
 // ₹ with Indian-grouping, no decimals when whole (₹1,200 / ₹1,200.50). Coerces
-// because Decimal fields (costPrice, listing mrp) arrive as JSON strings from
-// the styles GET — Number() makes the grouping/precision apply correctly.
+// because Decimal fields (costPrice) arrive as JSON strings from the
+// styles GET — Number() makes the grouping/precision apply correctly.
 const formatInr = (value: number | string): string =>
   `₹${Number(value).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
 
@@ -281,6 +285,8 @@ export default function StyleWorkspace() {
   // reason. Drafts skip this and open ParkDialog directly.
   const [reviveConfirmOpen, setReviveConfirmOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
+  const [produceTarget, setProduceTarget] = useState<StartProductionTarget | null>(null);
+  const [produceBusy, setProduceBusy] = useState(false);
   // Colour family (siblings sharing this style's familyCode). Sourced from
   // the BE colour-group resolver, NOT parent.colourVariants — so opening
   // Add-Colour from a SIBLING (not the root) still sees the whole family.
@@ -431,10 +437,10 @@ export default function StyleWorkspace() {
     CATALOGUER_WRITE_ROLES.includes(r),
   );
 
-  // Park gate (mirrors the BE): an admin may park at ANY stage (a live style is
-  // pulled off the market); a non-admin sampling approver (e.g. sampling_lead)
-  // may park during the sampling phase (draft or in_sampling). Parking a
-  // parked/archived style is a no-op.
+  // Park gate (mirrors the BE): admin / cataloguer may park at ANY stage (a live
+  // style is pulled off the market); a sampling approver (sampling_lead) may park
+  // during the sampling phase (draft or in_sampling). Parking a parked/archived
+  // style is a no-op.
   const isAdmin = roles.includes('admin');
   const isApprover = roles.some((r) => APPROVER_ROLES.includes(r));
   const inSamplingPhase =
@@ -442,8 +448,10 @@ export default function StyleWorkspace() {
   const canPark =
     style.lifecycle !== 'parked' &&
     style.lifecycle !== 'archived' &&
-    (isAdmin || (inSamplingPhase && isApprover));
-  const canRevive = style.lifecycle === 'parked';
+    (roles.some((r) => STYLE_HOLD_ANY_STAGE_ROLES.includes(r)) ||
+      (inSamplingPhase && isApprover));
+  const canRevive =
+    style.lifecycle === 'parked' && roles.some((r) => STYLE_REVIVE_ROLES.includes(r));
   const kind = sourceKind(style);
   const sourceText = sourceLabel(t, kind);
 
@@ -460,8 +468,34 @@ export default function StyleWorkspace() {
   // sample_approved → cataloguing (status=pending)
   const canStartCataloguing =
     canApproveGoToMarket && style.lifecycle === 'sample_approved';
-  // "Add listings" — pick marketplace channels + links (+ MRP). Editable while
-  // cataloguing AND once live (add another channel / fix a link or price) —
+  // Same gate the pipeline endpoint uses; a live style needs no forecast to be produced.
+  const canProduce =
+    style.lifecycle === 'live' && roles.some((r) => PRODUCTION_WRITE_ROLES.includes(r));
+  const openProduce = async () => {
+    setProduceBusy(true);
+    try {
+      const s = await getStyleSizes(style.id);
+      setProduceTarget({
+        origin: 'style',
+        styleId: s.styleId,
+        styleRef: s.styleRef,
+        name: s.name ?? style.workingName ?? null,
+        imageUrl: s.imageUrl,
+        sizes: s.sizes.map((z) => ({ sku: z.sku, size: z.size, suggestedQty: null })),
+      });
+    } catch (e) {
+      // A style with no active per-size SKUs is refused here.
+      toast.show(
+        apiErrorMessage(e) ??
+          t('admin.production.sizesFailed', { defaultValue: "Couldn't load this style's sizes." }),
+        'error',
+      );
+    } finally {
+      setProduceBusy(false);
+    }
+  };
+  // "Add listings" — pick marketplace channels + links. Editable while
+  // cataloguing AND once live (add another channel / fix a link) —
   // matches the BE (setMarketplaceListing allows cataloguing|live) and the
   // dashboard row action. Cataloguer-editable, not approver-gated.
   const canAddListings =
@@ -668,18 +702,6 @@ export default function StyleWorkspace() {
                 <span className="text-[var(--color-muted-foreground)]">—</span>
               )
             }
-          />
-          {/* MRP — per-style selling price (em-dash when unset, editable via the
-              core-specs pencil). Final row. */}
-          <SpecRow
-            label="MRP"
-            value={
-              style.mrp != null ? (
-                formatInr(style.mrp)
-              ) : (
-                <span className="text-[var(--color-muted-foreground)]">—</span>
-              )
-            }
             last
           />
         </dl>
@@ -839,63 +861,54 @@ export default function StyleWorkspace() {
             userAllRoles(user).some((r) => r === 'admin' || r === 'viewer') && (
               <Button
                 variant="outline"
-                size="sm"
+                size="xs"
                 onClick={() =>
                   navigate(
                     `/admin/analytics/inventory-health?q=${encodeURIComponent(style.styleId!)}`,
                   )
                 }
               >
-                <HeartPulse size={16} />
-                <span className="ml-1">
-                  {t('admin.styles.workspace.inventoryHealth', {
-                    defaultValue: 'Inventory health',
-                  })}
-                </span>
+                {t('admin.styles.workspace.inventoryHealth', {
+                  defaultValue: 'Inventory health',
+                })}
               </Button>
             )}
           {canPark && (
-            <Button
-              variant="outline"
-              size="sm"
+            <ActionButton
+              action="hold"
               disabled={busy !== null}
               onClick={() => setParkOpen(true)}
             >
-              <Pause size={14} />
               {t('admin.styles.workspace.parkAction', {
                 defaultValue: 'Hold',
               })}
-            </Button>
+            </ActionButton>
           )}
           {canRevive && (
-            <Button
-              variant="outline"
-              size="sm"
+            <ActionButton
+              action="revive"
               disabled={busy !== null}
               onClick={() => setReviveConfirmOpen(true)}
             >
               {t('admin.styles.workspace.revive')}
-            </Button>
+            </ActionButton>
           )}
           {isAdmin && (
-            <Button
-              variant="destructive"
-              size="sm"
+            <ActionButton
+              action="delete"
               disabled={busy !== null}
               onClick={() => setDeleteOpen(true)}
             >
-              <Trash2 size={14} />
               {t('admin.styles.workspace.delete', { defaultValue: 'Delete' })}
-            </Button>
+            </ActionButton>
           )}
           {/* Send-back for corrections is no longer a separate button — it's
               the "corrections" verdict inside the Approve-sample dialog, so
               there's one sign-off path (the popup). */}
           {/* Start cataloguing — sample_approved → cataloguing (pending). */}
           {canStartCataloguing && (
-            <Button
-              variant="outline"
-              size="sm"
+            <ActionButton
+              action="startCataloguing"
               disabled={busy !== null}
               onClick={() =>
                 void doAction('start-cataloguing', () =>
@@ -906,57 +919,59 @@ export default function StyleWorkspace() {
               {t('admin.styles.workspace.startCataloguing', {
                 defaultValue: 'Start cataloguing',
               })}
-            </Button>
+            </ActionButton>
           )}
           {/* Add listings — pick channels + paste each link while cataloguing.
               Listings are prepared; marking EasyEcom done (Channels card) takes
               them live. No separate "Go live" button. */}
           {canAddListings && (
-            <Button
-              variant="outline"
-              size="sm"
+            <ActionButton
+              action="listings"
               disabled={busy !== null}
               onClick={() => setListingsOpen(true)}
             >
-              <Link2 size={16} />
-              <span className="ml-1">
-                {t('admin.styles.workspace.addListings', {
-                  defaultValue: 'Add listings',
-                })}
-              </span>
-            </Button>
+              {t('admin.styles.workspace.addListings', {
+                defaultValue: 'Add listings',
+              })}
+            </ActionButton>
+          )}
+          {canProduce && (
+            <ActionButton
+              action="produce"
+              disabled={busy !== null || produceBusy}
+              onClick={() => void openProduce()}
+            >
+              {t('admin.production.addToPipeline', { defaultValue: 'Add to pipeline' })}
+            </ActionButton>
           )}
           {/* + Add colour — spawns a sibling Style that re-enters the Inbox
               for Approval #1. Gated to POST_SAMPLING + colour-WRITE roles. */}
           {canAddColour && (
-            <Button size="sm" onClick={() => setColourModalOpen(true)}>
-              <Plus size={16} />
-              <span className="ml-1">
-                {t('admin.styles.workspace.addColour', 'Add colour')}
-              </span>
-            </Button>
+            <ActionButton action="addColour" onClick={() => setColourModalOpen(true)}>
+              {t('admin.styles.workspace.addColour', 'Add colour')}
+            </ActionButton>
           )}
           {canStartDraft && (
-            <Button
-              size="sm"
+            <ActionButton
+              action="start"
               disabled={busy !== null}
               onClick={() => void doAction('approve', () => startDraft(style.id))}
             >
               {t('admin.styles.workspace.startDraft', { defaultValue: 'Start' })}
-            </Button>
+            </ActionButton>
           )}
           {/* Approve sample (Approval #2) — primary action while in_sampling.
               Opens the SampleApproveDialog. */}
           {canSampleApproveAction && (
-            <Button
-              size="sm"
+            <ActionButton
+              action="approveSample"
               disabled={busy !== null}
               onClick={() => setSampleApproveOpen(true)}
             >
               {t('admin.styles.workspace.sampleApprove', {
                 defaultValue: 'Approve sample',
               })}
-            </Button>
+            </ActionButton>
           )}
         </div>
       </header>
@@ -1051,6 +1066,31 @@ export default function StyleWorkspace() {
         }}
       />
 
+      <StartProductionDialog
+        open={produceTarget !== null}
+        busy={produceBusy}
+        target={produceTarget}
+        onClose={() => setProduceTarget(null)}
+        onConfirm={(body) => {
+          setProduceBusy(true);
+          void createBatch(body)
+            .then(() => {
+              setProduceTarget(null);
+              toast.show(
+                t('admin.production.started', { defaultValue: 'Production started.' }),
+              );
+              navigate('/admin/production?tab=planning');
+            })
+            .catch((e) =>
+              toast.show(
+                apiErrorMessage(e) ??
+                  t('admin.production.startFailed', { defaultValue: "Couldn't start production." }),
+                'error',
+              ),
+            )
+            .finally(() => setProduceBusy(false));
+        }}
+      />
       {/* Full editor — renders the SAME shared form the /styles/new
           page uses, wrapped in a centered modal. */}
       <StyleEditModal
