@@ -342,8 +342,8 @@ export default function StyleWorkspace() {
       await fn();
       toast.show('Saved.', 'success');
       await load();
-    } catch {
-      toast.show('Action failed.', 'error');
+    } catch (e) {
+      toast.show(apiErrorMessage(e) ?? 'Action failed.', 'error');
     } finally {
       setBusy(null);
     }
@@ -351,16 +351,15 @@ export default function StyleWorkspace() {
 
   const onDelete = async () => {
     if (!style) return;
-    setDeleteOpen(false);
     setBusy('delete');
     try {
       await hardDeleteStyle(style.id);
       toast.show(t('admin.styles.workspace.deletedToast', { defaultValue: '{{name}} deleted.', name: formatStyleRef(style) }), 'success');
       navigate(backTo, { replace: true });
     } catch (e) {
-      toast.show(apiErrorMessage(e) ?? t('admin.styles.workspace.deleteError', { defaultValue: 'Could not delete the style.' }), 'error');
-    } finally {
+      setDeleteOpen(false);
       setBusy(null);
+      toast.show(apiErrorMessage(e) ?? t('admin.styles.workspace.deleteError', { defaultValue: 'Could not delete the style.' }), 'error');
     }
   };
 
@@ -449,6 +448,7 @@ export default function StyleWorkspace() {
     style.lifecycle !== 'parked' &&
     style.lifecycle !== 'archived' &&
     style.lifecycle !== 'live' &&
+    !style.channelListings?.some((l) => l.state === 'live') &&
     (roles.some((r) => STYLE_HOLD_AFTER_SAMPLING_ROLES.includes(r)) ||
       (inSamplingPhase && isApprover));
   const canRevive =
@@ -1176,10 +1176,15 @@ export default function StyleWorkspace() {
         open={deleteOpen}
         title={t('admin.styles.workspace.deleteTitle', { defaultValue: 'Delete style' })}
         message={t('admin.styles.workspace.deleteMsg', {
-          defaultValue: "Delete {{name}}? Its SKUs, fabric options, draft listings and history are removed too. This can't be undone.",
+          defaultValue: "Delete {{name}}? Its fabric options, draft listings and history are removed too. This can't be undone.",
           name: formatStyleRef(style),
         })}
-        confirmLabel={t('admin.styles.workspace.delete', { defaultValue: 'Delete' })}
+        confirmLabel={
+          busy === 'delete'
+            ? t('admin.styles.workspace.deleting', { defaultValue: 'Deleting…' })
+            : t('admin.styles.workspace.delete', { defaultValue: 'Delete' })
+        }
+        busy={busy === 'delete'}
         cancelLabel={t('common.cancel', { defaultValue: 'Cancel' })}
         destructive
         onCancel={() => setDeleteOpen(false)}
@@ -1190,16 +1195,20 @@ export default function StyleWorkspace() {
       <ParkDialog
         open={parkOpen}
         busy={busy !== null}
-        approved={false}
+        approved={!inSamplingPhase}
         styleLabel={
           style.styleId ??
           (style.draftNo != null ? `D-${style.draftNo}` : style.workingName) ??
           null
         }
-        onClose={() => setParkOpen(false)}
+        onClose={() => {
+          if (busy === null) setParkOpen(false);
+        }}
         onConfirm={(reason) => {
-          setParkOpen(false);
-          void doAction('park', () => parkStyle(style.id, { reason }));
+          void doAction('park', async () => {
+            await parkStyle(style.id, { reason });
+            setParkOpen(false);
+          });
         }}
       />
 

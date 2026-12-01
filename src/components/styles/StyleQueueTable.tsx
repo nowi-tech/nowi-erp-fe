@@ -185,7 +185,8 @@ export function StyleQueueTable<R>({
                       'group border-b border-[var(--color-border)] text-[var(--color-foreground)] transition-colors',
                       clickable && 'cursor-pointer',
                       'hover:bg-[var(--color-muted)] focus-within:bg-[var(--color-muted)]',
-                      rowAccent?.(row) && 'bg-[var(--color-primary)]/[0.04]',
+                      rowAccent?.(row) &&
+                        'bg-[var(--color-primary)]/[0.04] [--row-bg:color-mix(in_srgb,var(--color-primary)_4%,var(--color-surface))]',
                     )}
                   >
                     {columns.map((col) => (
