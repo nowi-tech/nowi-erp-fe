@@ -87,9 +87,8 @@ interface CoreSpecsState {
   samplingTimeline: string;
   /** Source product URL captured at intake. */
   referenceLink: string;
-  /** Per-style cost price + MRP, kept as strings so empty ≠ 0. */
+  /** Per-style cost price, kept as a string so empty ≠ 0. */
   costPrice: string;
-  mrp: string;
 }
 
 function buildCoreSpecsState(style: Style): CoreSpecsState {
@@ -112,7 +111,6 @@ function buildCoreSpecsState(style: Style): CoreSpecsState {
         : '',
     referenceLink: style.referenceLink ?? '',
     costPrice: style.costPrice != null ? String(style.costPrice) : '',
-    mrp: style.mrp != null ? String(style.mrp) : '',
   };
 }
 
@@ -211,7 +209,6 @@ export function CoreSpecsEditModal({
         samplingTimeline: form.samplingTimeline.trim() || null,
         referenceLink: form.referenceLink.trim() || null,
         costPrice: form.costPrice.trim() ? Number(form.costPrice) : null,
-        mrp: form.mrp.trim() ? Number(form.mrp) : null,
       } as Parameters<typeof patchStyle>[1]);
       toast.show(t('admin.styles.drawer.updatedToast', { defaultValue: 'Saved.' }), 'success');
       onSaved(saved);
@@ -425,28 +422,6 @@ export function CoreSpecsEditModal({
               }
               placeholder={t('admin.styles.workspace.costPricePh', {
                 defaultValue: 'e.g. 450',
-              })}
-            />
-          </div>
-        </div>
-        <div>
-          <Label>
-            {t('admin.styles.workspace.mrp', { defaultValue: 'MRP (₹)' })}
-          </Label>
-          <div className="relative">
-            <span className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-sm text-[var(--color-muted-foreground)]">
-              ₹
-            </span>
-            <Input
-              type="number"
-              min="0"
-              step="0.01"
-              inputMode="decimal"
-              className="pl-6"
-              value={form.mrp}
-              onChange={(e) => setForm((f) => ({ ...f, mrp: e.target.value }))}
-              placeholder={t('admin.styles.workspace.mrpPh', {
-                defaultValue: 'e.g. 1400',
               })}
             />
           </div>

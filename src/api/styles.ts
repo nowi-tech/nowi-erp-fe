@@ -384,7 +384,7 @@ export async function markOutOfStock(
   return res.data;
 }
 
-/** A channel + its public listing URL + MRP — used by the "Add listings" dialog. */
+/** A channel + its public listing URL — used by the "Add listings" dialog. */
 export interface GoLiveChannel {
   channel: ChannelName;
   listingUrl?: string;
