@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button';
 import { useToast } from '@/components/ui/toast';
 import LotStageStepper from '@/components/production/LotStageStepper';
 import EditLotDialog from '@/components/production/EditLotDialog';
+import EditPlanDialog from '@/components/production/EditPlanDialog';
 import { HoverThumbnail } from '@/components/dashboard/StylesInFlightTable';
 import { uploadPhoto } from '@/api/storage';
 import {
@@ -244,6 +245,19 @@ export default function ProductionLotDetail() {
     );
   };
 
+  const inPipeline = lot.status === 'planning';
+  // Only where the server accepts the save, so the button never fails on it.
+  const editButton = canWrite && (inPipeline || IN_PRODUCTION_STATUSES.includes(lot.status)) && (
+    <Button variant="outline" size="sm" onClick={() => setEditOpen(true)}>
+      {t('common.edit', { defaultValue: 'Edit' })}
+    </Button>
+  );
+  const closeEdit = () => {
+    setEditOpen(false);
+    // A save can land partly (run type, then the lot) and the row has no timeline, so re-read the lot.
+    void reload().catch(() => undefined);
+  };
+
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
@@ -299,17 +313,7 @@ export default function ProductionLotDetail() {
           </button>
         ))}
 
-        {/* Only where the server accepts an Update, so the button never fails on save. */}
-        {canWrite && IN_PRODUCTION_STATUSES.includes(lot.status) && (
-          <Button
-            variant="outline"
-            size="sm"
-            className="ml-auto"
-            onClick={() => setEditOpen(true)}
-          >
-            {t('common.edit', { defaultValue: 'Edit' })}
-          </Button>
-        )}
+        {editButton && <span className="ml-auto">{editButton}</span>}
       </div>
 
       <Card>
@@ -479,8 +483,9 @@ export default function ProductionLotDetail() {
 
       <div className="flex flex-col gap-4">
       <Card>
-        <CardHeader>
+        <CardHeader className="flex flex-row items-center justify-between space-y-0">
           <CardTitle>{t('admin.production.lot.details', { defaultValue: 'Details' })}</CardTitle>
+          {editButton}
         </CardHeader>
         <CardContent>
           <dl className="grid grid-cols-2 gap-x-6 gap-y-3 text-sm">
@@ -574,20 +579,9 @@ export default function ProductionLotDetail() {
       </div>
       </div>
 
-      <EditLotDialog
-        open={editOpen}
-        lot={lot}
-        onClose={() => {
-          setEditOpen(false);
-          // A save can land partly (run type, then the lot), so re-read on close.
-          void reload().catch(() => undefined);
-        }}
-        onSaved={() => {
-          setEditOpen(false);
-          // The row has no timeline, so re-read the lot rather than merging it in.
-          void reload().catch(() => undefined);
-        }}
-      />
+      {/* The plan while in Pipeline, the figures once on the floor. */}
+      <EditPlanDialog open={editOpen && inPipeline} lot={lot} onClose={closeEdit} onSaved={closeEdit} />
+      <EditLotDialog open={editOpen && !inPipeline} lot={lot} onClose={closeEdit} onSaved={closeEdit} />
     </div>
   );
 }
