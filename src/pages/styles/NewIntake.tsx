@@ -74,7 +74,7 @@ export default function NewIntake() {
 
   const save = async (mode: 'draft' | 'submit') => {
     if (!valid) {
-      setErr(t('admin.styles.intake.needsName'));
+      setErr(t('admin.styles.intake.needsRequired'));
       return;
     }
     setBusy(mode);
@@ -128,7 +128,7 @@ export default function NewIntake() {
               defaultValue:
                 'Pick the source style and complete the required fields to submit.',
             })
-          : t('admin.styles.intake.needsName');
+          : t('admin.styles.intake.needsRequired');
 
   return (
     <div className="mx-auto w-full max-w-[1280px] px-3 pb-32 sm:px-4">
