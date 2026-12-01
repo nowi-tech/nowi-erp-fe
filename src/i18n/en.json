@@ -667,8 +667,6 @@
         "submittedToast": "Submitted for approval.",
         "sampleFabricRequired": "Sample fabric required",
         "sampleFabricRequiredHelp": "Quantity consumed per sample",
-        "developmentReason": "Why develop this style?",
-        "developmentReasonPh": "e.g. Filling a gap in the women's bottom-wear range for AW26",
         "h1": "New Style Intake",
         "breadcrumbStyles": "Styles",
         "breadcrumbNewIntake": "New intake",
@@ -707,6 +705,7 @@
         "checkPrice": "Price",
         "checkCad": "CAD",
         "needsName": "Add a working name to submit",
+        "needsRequired": "Complete the required fields to submit",
         "readyHint": "Ready when you are",
         "samplingTimeline": "Sampling timeline",
         "samplingTimelinePh": "e.g. 5 days",
@@ -869,9 +868,6 @@
         "dialogTitle": "Add marketplace listings",
         "dialogIntro": "Select each channel this style is listed on and paste its public listing URL. Listings go live automatically once EasyEcom is marked done.",
         "urlPlaceholder": "https://… (listing link, required)",
-        "mrpPlaceholder": "MRP (selling price)",
-        "mrpSuggested": "Suggested ₹{{min}}–₹{{max}} (3–3.5× cost).",
-        "mrpOutOfBand": "Outside the suggested ₹{{min}}–₹{{max}} (3–3.5× cost) — saved as entered.",
         "confirm": "Save listings"
       },
       "verdict": {
@@ -974,7 +970,7 @@
         }
       },
       "park": {
-        "approvedWarning": "This style is past sampling — holding pulls it out of the pipeline. Only admins can do this."
+        "approvedWarning": "This style is past sampling — holding pulls it out of the pipeline. Only admins and cataloguers can do this."
       }
     },
     "chinaImport": {
@@ -1474,7 +1470,6 @@
         "stage": "Stage",
         "status": "Status",
         "cost": "Cost",
-        "mrp": "MRP",
         "updated": "Updated",
         "actions": "Actions",
         "colour": "Colour",
@@ -1496,8 +1491,6 @@
       },
       "editCost": "Edit cost price",
       "addCost": "Add",
-      "editMrp": "Edit MRP",
-      "addMrp": "Add",
       "showing": "Showing {{from}}–{{to}} of {{total}}",
       "prevPage": "Previous page",
       "nextPage": "Next page",
@@ -1505,7 +1498,7 @@
         "park": "Hold",
         "approveSample": "Approve sample",
         "startCataloguing": "Start cataloguing",
-        "markEasyecom": "Mark EasyEcom done",
+        "markEasyecom": "EE done",
         "addListings": "Add listings",
         "goLive": "Go live",
         "addChannel": "Add channel",
@@ -1525,8 +1518,6 @@
         "statusError": "Could not update status.",
         "costSaved": "Cost price saved.",
         "costError": "Could not save cost price.",
-        "mrpSaved": "MRP saved.",
-        "mrpError": "Could not save MRP.",
         "checkpointError": "Could not update checkpoint.",
         "easyecomDone": "EasyEcom marked done.",
         "easyecomFirst": "Mark EasyEcom done before going live.",

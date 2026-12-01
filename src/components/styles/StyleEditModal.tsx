@@ -89,7 +89,7 @@ export default function StyleEditModal({
 
   const onSave = async () => {
     if (!valid) {
-      setErr(t('admin.styles.intake.needsName'));
+      setErr(t('admin.styles.intake.needsRequired'));
       return;
     }
     setSaving(true);

@@ -16,7 +16,6 @@ import { Select } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Combobox, type ComboboxOption } from '@/components/ui/combobox';
 
-import PatternCadInput from '@/components/shared/PatternCadInput';
 import IntakeCard from '@/components/styles/intake/IntakeCard';
 import GenderSelect from '@/components/styles/intake/GenderSelect';
 import CategoryPicker from '@/components/styles/intake/CategoryPicker';
@@ -153,13 +152,11 @@ export interface StyleIntakeFormProps {
 
 type FormState = {
   workingName: string;
-  developmentReason: string;
   fabricId: number | null;
   /** Whose label it carries — the two 3rd-party forks. */
   brandId: number | null;
   /** "Made by" factory — Bought in only. */
   factoryId: number | null;
-  sampleFabricRequired: string;
   gender: Gender;
   categoryId: number | null;
   categoryCode: FineCategoryCode | string | null;
@@ -168,10 +165,7 @@ type FormState = {
   referenceLink: string;
   referenceImages: string[];
   referenceImageUrl: string | null;
-  patternCadPaths: string[];
   remark: string;
-  /** Days, kept as a string so an empty input distinguishes from `0`. */
-  samplingTimeline: string;
 };
 
 function defaultCategoryCode(gender: Gender): FineCategoryCode {
@@ -228,62 +222,33 @@ function MissedHint() {
   );
 }
 
-/**
- * Hoist the legacy "Sampling timeline: 5" suffix from
- * `developmentReason` (where the create flow stashes it) back into
- * its own field for edit mode, then strip it from the body so we
- * don't double-write on save.
- */
-function splitTimelineFromReason(reason: string | null | undefined): {
-  reason: string;
-  timeline: string;
-} {
-  if (!reason) return { reason: '', timeline: '' };
-  const match = /\n?\s*Sampling timeline:\s*([0-9]+)\s*$/.exec(reason);
-  if (!match) return { reason, timeline: '' };
-  return {
-    reason: reason.slice(0, match.index).trimEnd(),
-    timeline: match[1],
-  };
-}
-
 function buildInitialForm(style: Style | null | undefined): FormState {
   if (!style) {
     return {
       workingName: '',
-      developmentReason: '',
       fabricId: null,
       brandId: null,
       factoryId: null,
-      sampleFabricRequired: '',
       gender: 'women',
       categoryId: null,
-      categoryCode: defaultCategoryCode('women'),
+      categoryCode: null,
       collectionId: null,
       primaryColour: '',
       referenceLink: '',
       referenceImages: [],
       referenceImageUrl: null,
-      patternCadPaths: [],
       remark: '',
-      samplingTimeline: '',
     };
   }
-  const { reason, timeline } = splitTimelineFromReason(style.developmentReason);
   // Style fields don't expose categoryId on the FE type today but it's
   // present at runtime (Prisma include); read defensively.
   const categoryId =
     (style as unknown as { categoryId?: number }).categoryId ?? null;
   return {
     workingName: style.workingName ?? '',
-    developmentReason: reason,
     fabricId: style.fabricId ?? null,
     brandId: style.brandId ?? null,
     factoryId: style.factoryId ?? null,
-    sampleFabricRequired:
-      style.sampleFabricRequired == null
-        ? ''
-        : String(style.sampleFabricRequired),
     gender: toFormGender(style.gender),
     categoryId,
     categoryCode:
@@ -294,9 +259,7 @@ function buildInitialForm(style: Style | null | undefined): FormState {
     referenceLink: style.referenceLink ?? '',
     referenceImages: style.referenceImages ?? [],
     referenceImageUrl: style.referenceImageUrl ?? null,
-    patternCadPaths: style.patternCadPaths ?? [],
     remark: style.remark ?? '',
-    samplingTimeline: timeline,
   };
 }
 
@@ -781,8 +744,8 @@ const StyleIntakeForm = forwardRef<StyleIntakeFormHandle, StyleIntakeFormProps>(
       showFork && forkMode === 'relive' ? (forkTarget?.style ?? null) : null;
     const inheritsIdentity =
       (showFork && forkMode === 'colour') || reliveSource != null;
-    // Only the net-new path samples. Fabric / sample requirement / timeline /
-    // CAD are sampling inputs, so every skip-sampling fork hides that rail.
+    // Only the net-new path samples, so every skip-sampling fork hides the
+    // fabric rail.
     const skipsSampling = showFork && forkMode !== 'new' && forkMode !== 'for_brand';
     // The style-ref picker is needed by the linking branches (colour / relive)
     // but NOT by net-new or the 3rd-party path (which links to no existing
@@ -792,24 +755,28 @@ const StyleIntakeForm = forwardRef<StyleIntakeFormHandle, StyleIntakeFormProps>(
       forkMode !== 'new' &&
       forkMode !== 'third_party_manufactured' &&
       forkMode !== 'for_brand';
-    // Collection + working name are only asked for — and only required — on
-    // the paths that don't inherit them from a source style.
+    // Category, collection + working name are only asked for — and only
+    // required — on the paths that don't inherit them from a source style.
     const collectionRequired = !inheritsIdentity;
     const collectionOk = !collectionRequired || form.collectionId != null;
+    // A built-in option picked before the list loaded has a code but no id yet.
+    const categoryId =
+      form.categoryId ??
+      categories.find((c) => c.code != null && c.code === form.categoryCode)?.id;
+    const categoryOk = inheritsIdentity || categoryId != null;
     const nameOk = inheritsIdentity || form.workingName.trim().length > 0;
     const brandOk = !isForBrand || form.brandId != null;
     const factoryOk = !isThirdParty || form.factoryId != null;
-    // A new design that will be sampled names its fabric and the estimate per sample.
-    const sampleFabricRequired = !isEdit && !isChinaImport && !skipsSampling;
-    const sampleFabricOk =
-      !sampleFabricRequired ||
-      (form.fabricId != null && Number(form.sampleFabricRequired) > 0);
+    // A new design that will be sampled names its fabric.
+    const fabricRequired = !isEdit && !isChinaImport && !skipsSampling;
+    const fabricOk = !fabricRequired || form.fabricId != null;
     const isValid =
       nameOk &&
+      categoryOk &&
       collectionOk &&
       brandOk &&
       factoryOk &&
-      sampleFabricOk &&
+      fabricOk &&
       (!needsForkTarget || forkTargetOk);
 
     // Notify the parent on every validity flip so it can enable / disable
@@ -835,7 +802,7 @@ const StyleIntakeForm = forwardRef<StyleIntakeFormHandle, StyleIntakeFormProps>(
       const base: Record<string, unknown> = {
         category: articleCategory,
         articleCategory,
-        categoryId: form.categoryId ?? undefined,
+        categoryId,
         collectionId: form.collectionId ?? undefined,
         workingName: form.workingName.trim() || null,
         gender: form.gender,
@@ -854,25 +821,9 @@ const StyleIntakeForm = forwardRef<StyleIntakeFormHandle, StyleIntakeFormProps>(
         return { ...base, remark: form.remark.trim() || null };
       }
 
-      // Sampling body. samplingTimeline rides on developmentReason as
-      // a tagged suffix until the BE adds a dedicated column.
-      const reason = [
-        form.developmentReason.trim(),
-        form.samplingTimeline.trim()
-          ? `Sampling timeline: ${form.samplingTimeline.trim()}`
-          : '',
-      ]
-        .filter(Boolean)
-        .join('\n');
-
       const samplingBody: Record<string, unknown> = {
         ...base,
-        developmentReason: reason || null,
         fabricId: form.fabricId,
-        sampleFabricRequired: form.sampleFabricRequired
-          ? Number(form.sampleFabricRequired)
-          : null,
-        patternCadPaths: form.patternCadPaths,
       };
 
       // Relive: send the old Style # — either the approved source's minted code
@@ -938,6 +889,7 @@ const StyleIntakeForm = forwardRef<StyleIntakeFormHandle, StyleIntakeFormProps>(
       [
         isValid,
         form,
+        categories,
         source,
         isEdit,
         showFork,
@@ -1230,7 +1182,7 @@ const StyleIntakeForm = forwardRef<StyleIntakeFormHandle, StyleIntakeFormProps>(
               {!inheritsIdentity && (
                 <div>
                   <Label>
-                    {t('admin.styles.intake.category')}
+                    {t('admin.styles.intake.category')} *
                     {aiFilled.category && (
                       <AiFilledBadge low={aiLowConfidence} source={aiOrigin} />
                     )}
@@ -1301,38 +1253,18 @@ const StyleIntakeForm = forwardRef<StyleIntakeFormHandle, StyleIntakeFormProps>(
                 )}
                 {aiMissed.colour && <MissedHint />}
               </div>
-              {!isChinaImport && !inheritsIdentity && (
-                <div>
-                  <Label>{t('admin.styles.intake.developmentReason')}</Label>
-                  <Textarea
-                    value={form.developmentReason}
-                    onChange={(e) => set('developmentReason', e.target.value)}
-                    placeholder={t('admin.styles.intake.developmentReasonPh')}
-                  />
-                </div>
-              )}
             </div>
           </IntakeCard>
 
-          {/* Fabric & sampling — right rail. Sampling-source only, and only
-              on the path that actually samples: every fork that skips
-              sampling ignores these fields server-side. */}
+          {/* Fabric — right rail. Sampling-source only, and only on the path
+              that actually samples. */}
           {!isChinaImport && !skipsSampling && (
-            <IntakeCard
-              title={t(
-                'admin.styles.intake.samplingSpecifics',
-                'Fabric & sampling',
-              )}
-              subtitle={t(
-                'admin.styles.intake.samplingSpecificsSubtitle',
-                'Fabric, sample requirement, timeline & CAD.',
-              )}
-            >
+            <IntakeCard title={t('admin.styles.intake.fabric')}>
               <div className="space-y-4">
                 <div>
                   <Label>
                     {t('admin.styles.intake.fabric')}
-                    {sampleFabricRequired ? ' *' : ''}
+                    {fabricRequired ? ' *' : ''}
                   </Label>
                   <FabricPicker
                     fabrics={fabrics}
@@ -1347,63 +1279,6 @@ const StyleIntakeForm = forwardRef<StyleIntakeFormHandle, StyleIntakeFormProps>(
                       }
                     }}
                     onFabricCreated={(f) => onFabricsChanged([...fabrics, f])}
-                  />
-                </div>
-                <div>
-                  <Label>
-                    {t('admin.styles.intake.sampleFabricRequired')}
-                    {sampleFabricRequired ? ' *' : ''}
-                  </Label>
-                  <div className="relative">
-                    <Input
-                      type="number"
-                      min="0"
-                      step="0.01"
-                      value={form.sampleFabricRequired}
-                      onChange={(e) =>
-                        set('sampleFabricRequired', e.target.value)
-                      }
-                      placeholder={t(
-                        'admin.styles.intake.sampleFabricRequiredHelp',
-                      )}
-                      disabled={!selectedFabric}
-                    />
-                    <span
-                      className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-[12px] font-medium text-[var(--color-muted-foreground)]"
-                      aria-hidden
-                    >
-                      m
-                    </span>
-                  </div>
-                </div>
-                <div>
-                  <Label>{t('admin.styles.intake.samplingTimeline')}</Label>
-                  <div className="relative">
-                    <Input
-                      type="number"
-                      min="0"
-                      step="1"
-                      inputMode="numeric"
-                      value={form.samplingTimeline}
-                      onChange={(e) => set('samplingTimeline', e.target.value)}
-                      placeholder="0"
-                    />
-                    <span
-                      className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-[12px] font-medium text-[var(--color-muted-foreground)]"
-                      aria-hidden
-                    >
-                      {Number(form.samplingTimeline) === 1 ? 'day' : 'days'}
-                    </span>
-                  </div>
-                </div>
-                <div>
-                  <Label>
-                    {t('admin.styles.drawer.fields.patternCad', 'Pattern / CAD')}
-                  </Label>
-                  <PatternCadInput
-                    entityId={style?.id ?? 'new'}
-                    patternCadPaths={form.patternCadPaths}
-                    onChange={(p) => set('patternCadPaths', p)}
                   />
                 </div>
               </div>

@@ -628,8 +628,6 @@
       "intake": {
         "sampleFabricRequired": "सैंपल के लिए आवश्यक कपड़ा",
         "sampleFabricRequiredHelp": "प्रति सैंपल खपत मात्रा",
-        "developmentReason": "यह style क्यों बनाई जा रही है?",
-        "developmentReasonPh": "जैसे: AW26 women's bottom-wear range में कमी पूरी करना",
         "fork": {
           "title": "आप क्या submit कर रहे हैं?",
           "subtitle": "रास्ता चुनें — इससे तय होता है कि इस design की sampling होगी या नहीं।",
@@ -711,7 +709,7 @@
         "pattern_correction_approved": "पैटर्न सुधार OK"
       },
       "park": {
-        "approvedWarning": "यह स्टाइल सैंपलिंग से आगे है — होल्ड करने से यह पाइपलाइन से बाहर हो जाएगी। केवल एडमिन ही ऐसा कर सकते हैं।"
+        "approvedWarning": "यह स्टाइल सैंपलिंग से आगे है — होल्ड करने से यह पाइपलाइन से बाहर हो जाएगी। केवल एडमिन और कैटलॉगर ही ऐसा कर सकते हैं।"
       },
       "table": {
         "type": {
