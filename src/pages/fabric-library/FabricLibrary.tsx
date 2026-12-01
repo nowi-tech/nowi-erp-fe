@@ -136,16 +136,21 @@ export default function FabricLibrary() {
       );
   }, [fabrics, search, chip]);
 
-  // Last updated keeps the grouping: fabrics by their own date, colours by theirs.
+  // Last updated keeps the grouping: colours by their own date, fabrics by their newest visible colour.
   const groups = useMemo(() => {
     if (sortKey !== 'updated') return filteredGroups;
     const time = (d?: string | null) => (d ? Date.parse(d) : null);
+    const newest = (cs: FabricColour[]) =>
+      cs.reduce<number | null>((m, c) => {
+        const at = time(c.lastUpdatedAt);
+        return at != null && (m == null || at > m) ? at : m;
+      }, null);
     return filteredGroups
       .map((g) => ({
         ...g,
         colours: [...g.colours].sort((a, b) => compareNullsLast(time(a.lastUpdatedAt), time(b.lastUpdatedAt), sortDir)),
       }))
-      .sort((a, b) => compareNullsLast(time(a.fabric.lastUpdatedAt), time(b.fabric.lastUpdatedAt), sortDir));
+      .sort((a, b) => compareNullsLast(newest(a.colours), newest(b.colours), sortDir));
   }, [filteredGroups, sortKey, sortDir]);
 
   // Stock sort drops the grouping: every visible colour in one list, ranked by its own stock.
@@ -477,10 +482,7 @@ export default function FabricLibrary() {
                             )}
                           </div>
                         </td>
-                        <td className="whitespace-nowrap px-3 py-2.5">
-                          <LastUpdated at={f.lastUpdatedAt} />
-                        </td>
-                        <td />
+                        <td colSpan={2} />
                       </tr>
                       {!isCollapsed && colours.map((c) => colourRow(f, c, false))}
                     </Fragment>
