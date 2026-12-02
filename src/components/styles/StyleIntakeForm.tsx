@@ -758,7 +758,7 @@ const StyleIntakeForm = forwardRef<StyleIntakeFormHandle, StyleIntakeFormProps>(
       forkMode !== 'for_brand';
     // Category, collection + working name are only asked for — and only
     // required — on the paths that don't inherit them from a source style.
-    const collectionRequired = !inheritsIdentity;
+    const collectionRequired = !inheritsIdentity && !FACTORY_MODE;
     const collectionOk = !collectionRequired || form.collectionId != null;
     // A built-in option picked before the list loaded has a code but no id yet.
     const categoryId =
@@ -1071,47 +1071,53 @@ const StyleIntakeForm = forwardRef<StyleIntakeFormHandle, StyleIntakeFormProps>(
           {/* Inspiration — the reference link drives the auto-fill */}
           <IntakeCard
             title={t('admin.styles.intake.inspiration')}
-            subtitle={t('admin.styles.intake.inspirationSubtitle')}
+            subtitle={
+              FACTORY_MODE
+                ? t('admin.styles.intake.inspirationSubtitleImage', { defaultValue: 'Drop in a reference image.' })
+                : t('admin.styles.intake.inspirationSubtitle')
+            }
           >
             <div className="space-y-4">
-              <div>
-                <Label>{t('admin.styles.intake.referenceLink')}</Label>
-                <Input
-                  value={form.referenceLink}
-                  onChange={(e) => set('referenceLink', e.target.value)}
-                  placeholder="https://…"
-                />
-                {linkStatus?.loading ? (
-                  <p className="mt-1.5 text-[12px] text-[var(--color-muted-foreground)]">
-                    {linkStatus.origin === 'image'
-                      ? '✨ Analysing image…'
-                      : '✨ Reading link…'}
-                  </p>
-                ) : linkStatus?.result ? (
-                  linkStatus.result.ok ? (
-                    <p className="mt-1.5 text-[12px] text-violet-600">
-                      {summarizeExtract(
-                        linkStatus.result,
-                        linkStatus.origin ?? 'link',
-                      )}
+              {!FACTORY_MODE && (
+                <div>
+                  <Label>{t('admin.styles.intake.referenceLink')}</Label>
+                  <Input
+                    value={form.referenceLink}
+                    onChange={(e) => set('referenceLink', e.target.value)}
+                    placeholder="https://…"
+                  />
+                  {linkStatus?.loading ? (
+                    <p className="mt-1.5 text-[12px] text-[var(--color-muted-foreground)]">
+                      {linkStatus.origin === 'image'
+                        ? '✨ Analysing image…'
+                        : '✨ Reading link…'}
                     </p>
-                  ) : (
-                    <p className="mt-1.5 text-[12px] text-amber-600">
-                      {linkStatus.result.reason ??
-                        'Couldn’t read that link — paste or upload the image.'}
-                      {linkStatus.retry && (
-                        <button
-                          type="button"
-                          onClick={linkStatus.retry}
-                          className="ml-2 font-medium underline underline-offset-2 hover:text-amber-700"
-                        >
-                          Retry
-                        </button>
-                      )}
-                    </p>
-                  )
-                ) : null}
-              </div>
+                  ) : linkStatus?.result ? (
+                    linkStatus.result.ok ? (
+                      <p className="mt-1.5 text-[12px] text-violet-600">
+                        {summarizeExtract(
+                          linkStatus.result,
+                          linkStatus.origin ?? 'link',
+                        )}
+                      </p>
+                    ) : (
+                      <p className="mt-1.5 text-[12px] text-amber-600">
+                        {linkStatus.result.reason ??
+                          'Couldn’t read that link — paste or upload the image.'}
+                        {linkStatus.retry && (
+                          <button
+                            type="button"
+                            onClick={linkStatus.retry}
+                            className="ml-2 font-medium underline underline-offset-2 hover:text-amber-700"
+                          >
+                            Retry
+                          </button>
+                        )}
+                      </p>
+                    )
+                  ) : null}
+                </div>
+              )}
               <div>
                 <Label>{t('admin.styles.intake.referenceImage')}</Label>
                 <ReferenceImageGrid
