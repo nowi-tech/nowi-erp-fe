@@ -25,7 +25,9 @@ import {
   FABRIC_VIEW_ROLES,
   PRODUCTION_BOARD_READ_ROLES,
   PRODUCTION_READ_ROLES,
+  PO_WRITE_ROLES,
 } from './lib/userRoles';
+import { FACTORY_MODE } from './lib/instance';
 import type { UserRole } from './api/types';
 
 const AdminShell = lazy(() => import('./components/layout/AdminShell'));
@@ -91,6 +93,9 @@ const StyleWorkspace = lazy(() => import('./pages/styles/StyleWorkspace'));
 const FabricLibrary = lazy(() => import('./pages/fabric-library/FabricLibrary'));
 const FabricDetail = lazy(() => import('./pages/fabric-library/FabricDetail'));
 const FabricOrders = lazy(() => import('./pages/fabric-library/FabricOrders'));
+const PurchaseOrders = lazy(() => import('./pages/purchase-orders/PurchaseOrders'));
+const NewPurchaseOrder = lazy(() => import('./pages/purchase-orders/NewPurchaseOrder'));
+const PurchaseOrderDetail = lazy(() => import('./pages/purchase-orders/PurchaseOrderDetail'));
 
 function PageSkeleton() {
   // Inline shimmer — calm, sits inside whatever shell already rendered
@@ -692,6 +697,30 @@ function App() {
                 }
               />
             </Route>
+
+            {FACTORY_MODE && (
+              <Route
+                path="/purchase-orders"
+                element={
+                  <ProtectedRoute allowedRoles={[...PRODUCTION_READ_ROLES]}>
+                    <S>
+                      <AdminShell />
+                    </S>
+                  </ProtectedRoute>
+                }
+              >
+                <Route index element={<S><PurchaseOrders /></S>} />
+                <Route
+                  path="new"
+                  element={
+                    <ProtectedRoute allowedRoles={[...PO_WRITE_ROLES]}>
+                      <S><NewPurchaseOrder /></S>
+                    </ProtectedRoute>
+                  }
+                />
+                <Route path=":id" element={<S><PurchaseOrderDetail /></S>} />
+              </Route>
+            )}
 
             <Route
               path="/fabric-orders"

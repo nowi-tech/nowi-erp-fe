@@ -30,6 +30,7 @@ import {
 import { hasAnyRole, PRODUCTION_WRITE_ROLES } from '@/lib/userRoles';
 import { localISO } from '@/lib/date';
 import { useAuth } from '@/context/auth';
+import { FACTORY_MODE } from '@/lib/instance';
 
 /** Stage pill colours, reusing the badge variants the floor screens already use. */
 const STAGE_VARIANT: Record<
@@ -509,7 +510,7 @@ export default function ProductionLotDetail() {
               value={lot.tailorName ?? '—'}
             />
             {/* Brand lots are always bulk, so only Nowi-style lots show it. */}
-            {lot.origin !== 'external' && (
+            {lot.origin !== 'external' && !FACTORY_MODE && (
               <Field
                 label={t('admin.production.type.label', { defaultValue: 'Run type' })}
                 value={productionTypeLabel(t, lot.productionType)}

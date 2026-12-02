@@ -66,6 +66,7 @@ import { useDebounced } from '@/lib/useDebounced';
 import { formatStyleRef } from '@/lib/styleRef';
 import { HIDDEN_STYLE_TABS, FACTORY_MODE } from '@/lib/instance';
 import { sourceKind, sourceLabel } from '@/lib/styleSource';
+import { lifecycleKey } from '@/lib/styleLifecycle';
 
 /**
  * Self-contained Home content surface — the per-style "Styles in flight"
@@ -614,7 +615,7 @@ export default function StylesInFlightTable({
     // Past the granular working steps (e.g. sample_approved → ready for
     // cataloguing) there's no sub-status — fall back to the lifecycle label so
     // the Stage cell reads "Sample approved" instead of a bare "—".
-    return t(`admin.styles.lifecycle.${row.lifecycle}` as const, {
+    return t(lifecycleKey(row.lifecycle, row.sampleApprovedAt != null), {
       defaultValue: row.lifecycle.replace(/_/g, ' '),
     });
   };
@@ -1058,7 +1059,7 @@ export default function StylesInFlightTable({
           });
         }
       } else {
-        label = t(`admin.styles.lifecycle.${row.lifecycle}` as const, {
+        label = t(lifecycleKey(row.lifecycle, row.sampleApprovedAt != null), {
           defaultValue: row.lifecycle.replace(/_/g, ' '),
         });
         tone = row.lifecycle === 'sample_approved' ? 'live' : 'neutral';

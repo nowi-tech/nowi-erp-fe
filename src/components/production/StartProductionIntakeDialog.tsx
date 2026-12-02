@@ -71,6 +71,10 @@ export default function StartProductionIntakeDialog({
 }) {
   const { t } = useTranslation();
   const isAlt = purpose === 'alteration';
+  // A factory has no "other brand"; every SKU it makes is just a SKU.
+  const addSkuLabel = FACTORY_MODE
+    ? t('admin.production.intake.addSku', { defaultValue: 'Add SKU' })
+    : t('admin.production.intake.addExternal', { defaultValue: "Add another brand's SKU" });
   const toast = useToast();
   const [mode, setMode] = useState<Mode>('existing');
 
@@ -99,7 +103,7 @@ export default function StartProductionIntakeDialog({
   // Only used when the lot opens straight on the floor — that's when the lot
   // number gains its `-RAJ`. A lot going to the pipeline is named later.
   const [tailorId, setTailorId] = useState<number | ''>('');
-  const [productionType, setProductionType] = useState<ProductionType | null>(null);
+  const [productionType, setProductionType] = useState<ProductionType | null>(FACTORY_MODE ? 'bulk' : null);
   // Cutting deducts from this colour, so a lot can't open on the floor without it.
   const [fabrics, setFabrics] = useState<Fabric[]>([]);
   const [fabricPick, setFabricPick] = useState<{ fabricId: number; fabricColourId: number | null } | null>(null);
@@ -123,7 +127,7 @@ export default function StartProductionIntakeDialog({
     setQty({});
     setQuery('');
     setTailorId('');
-    setProductionType(null);
+    setProductionType(FACTORY_MODE ? 'bulk' : null);
     resetFabric();
     if (!isAlt)
       void listFabrics()
@@ -386,6 +390,9 @@ export default function StartProductionIntakeDialog({
                 onQueryChange={setQuery}
                 serverFiltered
                 loading={searching}
+                onAddNew={startExternal}
+                addOnlyWhenNoMatch
+                addNewLabel={addSkuLabel}
                 loadingLabel={t('common.loading', { defaultValue: 'Loading…' })}
                 placeholder={t('admin.production.intake.searchStyle', {
                   defaultValue: 'Search a style by name, code or SKU…',
@@ -399,9 +406,7 @@ export default function StartProductionIntakeDialog({
                 onClick={() => startExternal('')}
                 className="text-xs font-medium text-[var(--color-primary)] hover:underline"
               >
-                {t('admin.production.intake.addExternal', {
-                  defaultValue: "Add another brand's SKU",
-                })}
+                {addSkuLabel}
               </button>
             </>
           )}
@@ -439,7 +444,7 @@ export default function StartProductionIntakeDialog({
                 </button>
               </div>
 
-              {!isAlt && (
+              {!isAlt && !FACTORY_MODE && (
                 <div>
                   <Label>{t('admin.production.type.labelRequired', { defaultValue: 'Run type *' })}</Label>
                   <ProductionTypeToggle value={productionType} onChange={setProductionType} />

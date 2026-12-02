@@ -9,6 +9,7 @@ import ProductionTypeToggle from '@/components/production/ProductionTypeToggle';
 import { coverTone } from '@/lib/production';
 import { SIZE_PRESETS } from '@/lib/sizes';
 import SizePills from '@/components/production/SizePills';
+import { FACTORY_MODE } from '@/lib/instance';
 
 /** One seed row. Cover/stock/suggested exist only when the seed is a forecast. */
 export interface StartSizeSeed {
@@ -56,7 +57,7 @@ export default function StartProductionDialog({
   const { t } = useTranslation();
   const [qty, setQty] = useState<Record<string, number>>({});
   const [notes, setNotes] = useState('');
-  const [productionType, setProductionType] = useState<ProductionType | null>(null);
+  const [productionType, setProductionType] = useState<ProductionType | null>(FACTORY_MODE ? 'bulk' : null);
   // Sizes picked by hand for a style that has none yet; saved to the style on produce.
   const [picked, setPicked] = useState<string[]>([]);
 
@@ -66,7 +67,7 @@ export default function StartProductionDialog({
     for (const s of target.sizes) seeded[s.sku] = s.suggestedQty ?? 0;
     setQty(seeded);
     setNotes('');
-    setProductionType(null);
+    setProductionType(FACTORY_MODE ? 'bulk' : null);
     setPicked([]);
   }, [open, target]);
 
@@ -335,12 +336,14 @@ export default function StartProductionDialog({
         )}
       </div>
 
-      <div className="mt-4">
-        <label className="mb-1 block text-xs text-[var(--color-muted-foreground)]">
-          {t('admin.production.type.labelRequired', { defaultValue: 'Run type *' })}
-        </label>
-        <ProductionTypeToggle value={productionType} onChange={setProductionType} />
-      </div>
+      {!FACTORY_MODE && (
+        <div className="mt-4">
+          <label className="mb-1 block text-xs text-[var(--color-muted-foreground)]">
+            {t('admin.production.type.labelRequired', { defaultValue: 'Run type *' })}
+          </label>
+          <ProductionTypeToggle value={productionType} onChange={setProductionType} />
+        </div>
+      )}
 
       <div className="mt-4">
         <label className="mb-1 block text-xs text-[var(--color-muted-foreground)]">

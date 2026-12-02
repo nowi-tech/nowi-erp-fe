@@ -31,6 +31,7 @@ import type {
   ListDispatchesParams,
   ListDispatchesResponse,
 } from '@/api/types';
+import { FACTORY_MODE } from '@/lib/instance';
 
 const PAGE_SIZE = 25;
 
@@ -73,7 +74,8 @@ export default function Dispatches() {
   const toast = useToast();
   const [searchParams, setSearchParams] = useSearchParams();
 
-  const canViewFloor = hasAnyRole(user, FLOOR_ROLES);
+  // A factory deployment has no warehouse-dispatch desk.
+  const canViewFloor = !FACTORY_MODE && hasAnyRole(user, FLOOR_ROLES);
   const canViewChallans = hasAnyRole(user, DISPATCH_VIEW_ROLES);
   const canAcceptChallans = hasAnyRole(user, DISPATCH_ACCEPT_ROLES);
   const canCancelChallans = hasAnyRole(user, CHALLAN_CANCEL_ROLES);

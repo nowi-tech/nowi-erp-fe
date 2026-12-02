@@ -194,6 +194,9 @@ export const FABRIC_STATUS_WRITE_ROLES: readonly UserRole[] = [
 ];
 
 /** Cancelling a lot still in Planning — mirrors the BE `PRODUCTION_CANCEL_ROLES`. */
+/** Mirrors the BE `PO_WRITE_ROLES`: save or edit a purchase order (its new lines skip sample sign-off). */
+export const PO_WRITE_ROLES: readonly UserRole[] = ['admin', 'production_lead'];
+
 export const PRODUCTION_CANCEL_ROLES: readonly UserRole[] = [
   'super_admin',
   'admin',

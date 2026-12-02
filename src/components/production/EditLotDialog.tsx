@@ -26,6 +26,7 @@ import FabricUsedField, {
   fabricUsedValue,
   type FabricUsedEdit,
 } from '@/components/production/FabricUsedField';
+import { FACTORY_MODE } from '@/lib/instance';
 
 /** Every stage total the dialog sets: its API name, the size-line field, and its heading. */
 const STAGES = [
@@ -119,7 +120,7 @@ export default function EditLotDialog({
   const statusChanged = status !== base.status;
   const notesChanged = nextNotes !== (base.notes ?? '');
   // Brand lots are always bulk, so only Nowi-style lots offer it.
-  const showRunType = base.origin !== 'external';
+  const showRunType = base.origin !== 'external' && !FACTORY_MODE;
   const runTypeChanged = showRunType && runType !== base.productionType;
 
   // Only a raised cut total uses fabric; a lowered one is a correction.

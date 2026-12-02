@@ -23,6 +23,7 @@ import type { Style } from '@/api/types';
 import { cn } from '@/lib/utils';
 import { formatStyleRef } from '@/lib/styleRef';
 import { sourceKind, sourceLabel } from '@/lib/styleSource';
+import { lifecycleKey } from '@/lib/styleLifecycle';
 
 // Enum option labels — mirror the BE Prisma enums and the same set the
 // approval dialogs + SampleStateCard already use. Kept here so the
@@ -599,7 +600,7 @@ export default function StylesTable({
                               variant={lifecycleVariant(s.lifecycle)}
                               className="text-[10px]"
                             >
-                              {t(`admin.styles.lifecycle.${s.lifecycle}`)}
+                              {t(lifecycleKey(s.lifecycle, s.sampleApproval != null), { defaultValue: 'Approved' })}
                             </Badge>
                           </div>
                         </div>

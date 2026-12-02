@@ -44,6 +44,8 @@ interface Props<V extends string | number = string | number> {
    * auto-switches to `+ Add "<typed value>"` regardless of this prop.
    */
   addNewLabel?: string;
+  /** Show the add row (labelled `addNewLabel`) only after a search that matched nothing. */
+  addOnlyWhenNoMatch?: boolean;
   /**
    * Fires as the user types. Pair with `serverFiltered` to search server-side
    * instead of loading one capped page and filtering it in the browser — the
@@ -91,6 +93,7 @@ export function Combobox<V extends string | number = string | number>({
   options,
   onChange,
   onAddNew,
+  addOnlyWhenNoMatch = false,
   addOnEnter = true,
   addNewLabel,
   onQueryChange,
@@ -266,7 +269,11 @@ export function Combobox<V extends string | number = string | number>({
   );
   // "+ Add ..." row label switches to the typed value when there's no
   // exact match in the list. Empty query → generic "Add new" label.
-  const addRowLabel = trimmedQuery
+  const addRowLabel = addOnlyWhenNoMatch
+    ? trimmedQuery && !loading && filtered.length === 0
+      ? (addNewLabel ?? 'Add new')
+      : null
+    : trimmedQuery
     ? exactMatch
       ? null
       : `Add "${trimmedQuery}"`

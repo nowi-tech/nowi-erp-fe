@@ -193,7 +193,7 @@ export default function Production() {
   });
   const [typeFilter, setTypeFilter] = useState<ProductionType | ''>(() => {
     const v = searchParams.get('type');
-    return v === 'low_moq' || v === 'bulk' ? v : '';
+    return !FACTORY_MODE && (v === 'low_moq' || v === 'bulk') ? v : '';
   });
   // Brand: '' = all · 'own' = Nowi's own goods (no brand) · a brand id as a string.
   const [brandFilter, setBrandFilter] = useState(() => {
@@ -786,6 +786,7 @@ export default function Production() {
                 {t('admin.production.originStyle', { defaultValue: 'From style' })}
               </option>
             </select>
+            {!FACTORY_MODE && (
             <select
               value={typeFilter}
               onChange={(e) => setTypeFilter(e.target.value as ProductionType | '')}
@@ -798,6 +799,7 @@ export default function Production() {
               <option value="low_moq">{productionTypeLabel(t, 'low_moq')}</option>
               <option value="bulk">{productionTypeLabel(t, 'bulk')}</option>
             </select>
+            )}
             <select
               value={brandFilter}
               onChange={(e) => setBrandFilter(e.target.value)}
