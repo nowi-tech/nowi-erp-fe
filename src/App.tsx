@@ -25,7 +25,7 @@ import {
   FABRIC_VIEW_ROLES,
   PRODUCTION_BOARD_READ_ROLES,
   PRODUCTION_READ_ROLES,
-  PRODUCTION_WRITE_ROLES,
+  PO_WRITE_ROLES,
 } from './lib/userRoles';
 import { FACTORY_MODE } from './lib/instance';
 import type { UserRole } from './api/types';
@@ -713,7 +713,7 @@ function App() {
                 <Route
                   path="new"
                   element={
-                    <ProtectedRoute allowedRoles={[...PRODUCTION_WRITE_ROLES]}>
+                    <ProtectedRoute allowedRoles={[...PO_WRITE_ROLES]}>
                       <S><NewPurchaseOrder /></S>
                     </ProtectedRoute>
                   }
