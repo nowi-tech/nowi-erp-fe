@@ -1,4 +1,5 @@
 import { cn } from '@/lib/utils';
+import { APP_NAME, LOGO_URL } from '@/lib/instance';
 
 type LogoSize = 'sm' | 'md' | 'lg' | 'xl';
 
@@ -18,8 +19,8 @@ export default function Logo({
 }) {
   return (
     <img
-      src="/logo-bg-removed.png"
-      alt="NOWI"
+      src={LOGO_URL}
+      alt={APP_NAME}
       className={cn(SIZES[size], 'w-auto select-none', className)}
       draggable={false}
     />

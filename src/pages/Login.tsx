@@ -23,6 +23,7 @@ import {
 } from '@/components/ui/card';
 import LanguageToggle from '@/components/LanguageToggle';
 import Logo from '@/components/Logo';
+import { APP_NAME } from '@/lib/instance';
 
 const TEN_DIGITS = /^\d{10}$/;
 const RESEND_SECONDS = 30;
@@ -282,12 +283,12 @@ async function handleSendOtp(e: FormEvent) {
               From cut to dispatch — every stitch accounted for.
             </p>
             <p className="mt-4 text-sm text-white/80">
-              Production tracking for the NOWI floor.
+              Production tracking for the {APP_NAME} floor.
             </p>
           </div>
 
           <div className="hidden text-xs text-white/60 lg:block">
-            © {new Date().getFullYear()} NOWI
+            © {new Date().getFullYear()} {APP_NAME}
           </div>
         </div>
       </div>

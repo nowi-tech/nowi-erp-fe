@@ -804,7 +804,7 @@ export default function Production() {
                 {t('admin.production.brandAll', { defaultValue: 'Brand: All' })}
               </option>
               <option value="own">
-                {t('admin.production.brandOwn', { defaultValue: 'Nowi (own)' })}
+                {t('admin.production.brandOwn', { defaultValue: '{{app}} (own)' })}
               </option>
               {brands.map((b) => (
                 <option key={b.id} value={String(b.id)}>

@@ -1,6 +1,6 @@
 {
   "common": {
-    "appName": "NOWI ERP",
+    "appName": "{{app}} ERP",
     "loading": "Loading…",
     "pullToRefresh": "Pull to refresh",
     "releaseToRefresh": "Release to refresh",
@@ -215,7 +215,7 @@
       "genderM": "Men",
       "genderU": "Unisex",
       "category": "Category",
-      "styleIdHint": "New combos generate a fresh NOWI Style ID (e.g. NOWIWDR1001) on save.",
+      "styleIdHint": "New combos generate a fresh Style ID on save.",
       "sizeMatrix": "Size matrix",
       "notes": "Notes (optional)",
       "remark": "Remark (optional)",
@@ -726,7 +726,7 @@
           "forBrandTitle": "Made for a brand",
           "forBrandDesc": "We design and make it for another brand. Runs the full sampling workflow.",
           "brandLabel": "Brand",
-          "brandNone": "NOWI (own label)",
+          "brandNone": "{{app}} (own label)",
           "madeByLabel": "Made by",
           "madeByPick": "Choose a factory…",
           "brandPick": "Choose a brand…",
@@ -1298,6 +1298,7 @@
     "header": {
       "accountMenu": "Account menu",
       "signedInAs": "Signed in as",
+      "factory": "Factory",
       "home": "Home"
     }
   },
@@ -1323,7 +1324,7 @@
     "done": "Done",
     "floor_manager": {
       "slide1": {
-        "title": "Welcome to NOWI ERP",
+        "title": "Welcome to {{app}} ERP",
         "body": "Receive lots from vendors, assign them to stitching masters, and keep production moving."
       },
       "slide2": {
@@ -1341,7 +1342,7 @@
     },
     "stitching_master": {
       "slide1": {
-        "title": "Welcome to NOWI ERP",
+        "title": "Welcome to {{app}} ERP",
         "body": "Track every lot you stitch — right from your phone."
       },
       "slide2": {
@@ -1355,7 +1356,7 @@
     },
     "finishing_master": {
       "slide1": {
-        "title": "Welcome to NOWI ERP",
+        "title": "Welcome to {{app}} ERP",
         "body": "Track every lot through finishing and dispatch."
       },
       "slide2": {
@@ -1369,7 +1370,7 @@
     },
     "admin": {
       "slide1": {
-        "title": "Welcome to NOWI ERP",
+        "title": "Welcome to {{app}} ERP",
         "body": "You have full visibility across cutting, stitching, finishing and dispatch."
       },
       "slide2": {
@@ -1383,7 +1384,7 @@
     },
     "data_manager": {
       "slide1": {
-        "title": "Welcome to NOWI ERP",
+        "title": "Welcome to {{app}} ERP",
         "body": "Keep master data clean — vendors, SKUs, and the data the floor depends on."
       },
       "slide2": {
@@ -1397,7 +1398,7 @@
     },
     "viewer": {
       "slide1": {
-        "title": "Welcome to NOWI ERP",
+        "title": "Welcome to {{app}} ERP",
         "body": "Read-only access to lots, dispatches and floor activity."
       },
       "slide2": {
@@ -1411,7 +1412,7 @@
     }
   },
   "pwa": {
-    "installTitle": "Install NOWI ERP",
+    "installTitle": "Install {{app}} ERP",
     "installBody": "Add the app to your home screen for faster access on the floor.",
     "installButton": "Install app",
     "dismissButton": "Not now"

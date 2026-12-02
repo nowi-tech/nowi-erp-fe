@@ -1,4 +1,5 @@
 import type { ProductionDispatch } from '@/api/productionDispatch';
+import { APP_NAME } from '@/lib/instance';
 
 const esc = (s: string | number | null | undefined): string =>
   String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -52,7 +53,7 @@ export function printChallan(d: ProductionDispatch): void {
       .sign div { border-top: 1px solid #111; padding-top: 4px; width: 200px; text-align: center; color: #666; }
     </style></head><body>
     <div class="head">
-      <div><h1>DELIVERY CHALLAN</h1><div class="dim">Nowi Fashion</div></div>
+      <div><h1>DELIVERY CHALLAN</h1><div class="dim">${esc(APP_NAME)}</div></div>
       <div class="meta">
         <div><strong>${esc(d.challanNo)}</strong></div>
         <div>${fmt(d.dispatchedAt)}</div>
@@ -60,7 +61,7 @@ export function printChallan(d: ProductionDispatch): void {
       </div>
     </div>
     <div class="parties">
-      <div><div class="lbl">From</div>Nowi production floor</div>
+      <div><div class="lbl">From</div>${esc(APP_NAME)} production floor</div>
       <div><div class="lbl">To</div>${esc(d.destWarehouseName)}${
         d.destWarehouseAddress ? `<br/><span class="dim">${esc(d.destWarehouseAddress)}</span>` : ''
       }${
