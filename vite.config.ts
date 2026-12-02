@@ -15,6 +15,16 @@ export default defineConfig(({ mode }) => {
   const logoUrl = env.VITE_LOGO_URL || '';
   // Nowi (no name set) keeps its logo; another deployment without a logo shows its name as text.
   const textLogo = !logoUrl && !!env.VITE_APP_NAME;
+  const brand = env.VITE_BRAND_COLOR || '';
+  if (brand && !/^#[0-9a-fA-F]{6}$/.test(brand)) throw new Error('VITE_BRAND_COLOR must be a #rrggbb colour.');
+  // Overrides the brand tokens in styles/tokens.css (doubled :root wins in any order); Nowi sets none.
+  const brandCss = brand
+    ? `<style>:root:root{--color-primary:${brand};--color-ring:${brand};` +
+      `--color-primary-hover:color-mix(in srgb,${brand} 80%,#000);` +
+      `--color-primary-soft:color-mix(in srgb,${brand} 10%,#fff);` +
+      `--color-nav-active-bg:color-mix(in srgb,${brand} 10%,#fff);` +
+      `--color-nav-active-ink:color-mix(in srgb,${brand} 80%,#000)}</style>`
+    : '';
 
   return {
     build: {
@@ -31,12 +41,17 @@ export default defineConfig(({ mode }) => {
       {
         name: 'instance-brand',
         transformIndexHtml: (html) => {
-          const out = html.replaceAll('NOWI', escHtml(appName));
+          let out = html.replaceAll('NOWI', escHtml(appName));
+          if (brand) {
+            out = out
+              .replace('</head>', `${brandCss}</head>`)
+              .replace(/<meta name="theme-color" content="[^"]*"/, `<meta name="theme-color" content="${brand}"`);
+          }
           if (logoUrl) return out.replace(/\/logo-(bg-removed|light)\.png/g, escHtml(logoUrl));
           if (!textLogo) return out;
           return out
             .replace(/<link\s+rel="icon"[^>]*\/>/g, '')
-            .replace(/<img\s+src="\/logo-bg-removed\.png"[^>]*\/>/, `<span style="font-size: 28px; font-weight: 600; color: #14213d">${escHtml(appName)}</span>`);
+            .replace(/<img\s+src="\/logo-bg-removed\.png"[^>]*\/>/, `<span style="font-size: 28px; font-weight: 600; color: ${brand || '#14213d'}">${escHtml(appName)}</span>`);
         },
       },
       sentryVitePlugin({
