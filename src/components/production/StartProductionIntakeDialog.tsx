@@ -23,6 +23,7 @@ import { listFabrics } from '@/api/styles';
 import BrandLotFields, { EMPTY_BRAND_LOT, type BrandLotValue } from '@/components/production/BrandLotFields';
 import ProductionTypeToggle from '@/components/production/ProductionTypeToggle';
 import type { Fabric } from '@/api/types';
+import { FACTORY_MODE } from '@/lib/instance';
 import { SIZE_PRESETS, bySize, sizeKey, sizeSku } from '@/lib/sizes';
 
 type Mode = 'existing' | 'external';
@@ -484,9 +485,11 @@ export default function StartProductionIntakeDialog({
                 <>
                   <div>
                     <Label>
-                      {t('admin.production.intake.pickSizes', {
-                        defaultValue: 'Pick sizes — not yet on EasyEcom',
-                      })}
+                      {FACTORY_MODE
+                        ? t('admin.production.intake.pickSizesNew', { defaultValue: 'Pick sizes' })
+                        : t('admin.production.intake.pickSizes', {
+                            defaultValue: 'Pick sizes — not yet on EasyEcom',
+                          })}
                     </Label>
                     <SizePills sizes={SIZE_PRESETS} isOn={(s) => !!extSizes[s]} onToggle={toggleExtSize} />
                   </div>

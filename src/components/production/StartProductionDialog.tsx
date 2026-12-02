@@ -7,6 +7,8 @@ import { Input } from '@/components/ui/input';
 import type { BatchOrigin, CreateBatchBody, ProductionType } from '@/api/production';
 import ProductionTypeToggle from '@/components/production/ProductionTypeToggle';
 import { coverTone } from '@/lib/production';
+import { SIZE_PRESETS } from '@/lib/sizes';
+import SizePills from '@/components/production/SizePills';
 
 /** One seed row. Cover/stock/suggested exist only when the seed is a forecast. */
 export interface StartSizeSeed {
@@ -55,6 +57,8 @@ export default function StartProductionDialog({
   const [qty, setQty] = useState<Record<string, number>>({});
   const [notes, setNotes] = useState('');
   const [productionType, setProductionType] = useState<ProductionType | null>(null);
+  // Sizes picked by hand for a style that has none yet; saved to the style on produce.
+  const [picked, setPicked] = useState<string[]>([]);
 
   useEffect(() => {
     if (!open || !target) return;
@@ -63,6 +67,7 @@ export default function StartProductionDialog({
     setQty(seeded);
     setNotes('');
     setProductionType(null);
+    setPicked([]);
   }, [open, target]);
 
   const totals = useMemo(() => {
@@ -77,6 +82,24 @@ export default function StartProductionDialog({
   }, [qty, target]);
 
   if (!target) return null;
+
+  const manual = target.sizes.length === 0;
+  const sizes: StartSizeSeed[] = manual
+    ? SIZE_PRESETS.filter((s) => picked.includes(s)).map((s) => ({
+        sku: `${target.styleRef ?? ''}-${s}`,
+        size: s,
+        suggestedQty: null,
+      }))
+    : target.sizes;
+  const togglePicked = (size: string) => {
+    const sku = `${target.styleRef ?? ''}-${size}`;
+    setPicked((prev) => (prev.includes(size) ? prev.filter((s) => s !== size) : [...prev, size]));
+    setQty((prev) => {
+      const next = { ...prev };
+      delete next[sku];
+      return next;
+    });
+  };
 
   const delta = totals.planned - totals.suggested;
   const deltaLabel =
@@ -137,7 +160,7 @@ export default function StartProductionDialog({
                 styleId: target.styleId,
                 productionType: productionType ?? undefined,
                 notes: notes.trim() || undefined,
-                items: target.sizes
+                items: sizes
                   .filter((s) => (qty[s.sku] ?? 0) > 0)
                   .map((s) => ({
                     sku: s.sku,
@@ -189,6 +212,15 @@ export default function StartProductionDialog({
         </div>
       )}
 
+      {manual && (
+        <div className="space-y-1.5">
+          <div className="text-xs font-semibold">
+            {t('admin.production.intake.pickSizesNew', { defaultValue: 'Pick sizes' })}
+          </div>
+          <SizePills sizes={SIZE_PRESETS} isOn={(s) => picked.includes(s)} onToggle={togglePicked} />
+        </div>
+      )}
+
       <div className="overflow-x-auto">
         <table className="w-full text-sm">
           <thead>
@@ -211,7 +243,7 @@ export default function StartProductionDialog({
             </tr>
           </thead>
           <tbody>
-            {target.sizes.map((s) => {
+            {sizes.map((s) => {
               // A size the forecast explicitly says needs nothing is dimmed, not
               // hidden — you can still choose to make it. `null` = no forecast at
               // all (style-origin), which must NOT dim (absent ≠ zero).

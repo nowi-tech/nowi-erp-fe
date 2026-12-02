@@ -861,6 +861,7 @@ export default function StyleWorkspace() {
           {/* Jump to this style's inventory health (admins/viewers only —
               the IH route is gated to those roles). Deep-links via ?q=code. */}
           {style.styleId &&
+            !FACTORY_MODE &&
             userAllRoles(user).some((r) => r === 'admin' || r === 'viewer') && (
               <Button
                 variant="outline"
