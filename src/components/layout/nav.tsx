@@ -17,6 +17,7 @@ import {
   ShoppingCart,
   Database,
   Undo2,
+  FileText,
 } from 'lucide-react';
 import {
   ALTERATION_READ_ROLES,
@@ -97,6 +98,8 @@ export const NAV_SECTIONS: NavSection[] = [
     id: 'productDevelopment',
     titleKey: 'admin.nav.sections.productDevelopment',
     items: [
+      // A factory's work starts from a brand's PO.
+      ...(FACTORY_MODE ? [{ to: '/purchase-orders', icon: <FileText size={18} />, labelKey: 'admin.nav.purchaseOrders', roles: [...PRODUCTION_READ_ROLES] }] : []),
       // Production board and GRN lead the section; the section sits under
       // Overview so both stay in the mobile bottom nav's first 4 items.
       { to: '/admin/production', icon: <Factory size={18} />, labelKey: 'admin.nav.productionPipeline', roles: [...PRODUCTION_BOARD_READ_ROLES] },

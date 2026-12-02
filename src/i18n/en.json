@@ -367,7 +367,8 @@
       "productionPipeline": "Production",
       "grn": "GRN",
       "analyticsFulfilment": "Fulfilment",
-      "inventoryHealth": "Inventory Health"
+      "inventoryHealth": "Inventory Health",
+      "purchaseOrders": "Purchase orders"
     },
     "inventoryHealth": {
       "title": "Inventory Health",
@@ -629,6 +630,7 @@
         "parked": "On hold",
         "in_sampling": "In sampling",
         "sample_approved": "Sample approved",
+        "approved": "Approved",
         "cataloguing": "Cataloguing",
         "live": "Live",
         "archived": "Archived",
