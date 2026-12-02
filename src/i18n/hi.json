@@ -80,6 +80,7 @@
   },
   "nav": {
     "home": "Home",
+    "pageNotUsed": "यह पेज यहाँ इस्तेमाल नहीं होता।",
     "lots": "Lots",
     "profile": "Profile",
     "dashboard": "Dashboard",

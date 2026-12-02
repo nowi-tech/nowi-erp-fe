@@ -82,6 +82,7 @@
   },
   "nav": {
     "home": "Home",
+    "pageNotUsed": "This page isn't used here.",
     "lots": "Lots",
     "profile": "Profile",
     "dashboard": "Dashboard",

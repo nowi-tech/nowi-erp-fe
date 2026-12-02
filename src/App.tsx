@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, type ReactNode } from 'react';
 import { Skeleton } from '@/components/ui/skeleton';
-import { BrowserRouter, Routes, Route, Navigate, useLocation, useParams } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Navigate, Link, useLocation, useParams } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import { AuthProvider } from './context/auth';
 import { AppToaster, ToastProvider } from './components/ui/toast';
 import ProtectedRoute from './components/ProtectedRouteV2';
@@ -29,11 +30,6 @@ import type { UserRole } from './api/types';
 
 const AdminShell = lazy(() => import('./components/layout/AdminShell'));
 
-/** Pages this deployment hides (VITE_HIDE_NAV) go home, whichever shell renders them. */
-function HiddenPageRedirect({ children }: { children: ReactNode }) {
-  const { pathname } = useLocation();
-  return isHiddenPage(pathname) ? <Navigate to="/" replace /> : children;
-}
 const Home = lazy(() => import('./pages/Home'));
 const Locator = lazy(() => import('./pages/admin/Locator'));
 const SkuDetail = lazy(() => import('./pages/admin/SkuDetail'));
@@ -72,6 +68,21 @@ const UsersPage = lazy(() => import('./pages/admin/Users'));
 const EditRequestsPage = lazy(() => import('./pages/admin/EditRequests'));
 const DispatchPrint = lazy(() => import('./pages/dispatches/DispatchPrint'));
 const CadPreviewPage = lazy(() => import('./pages/cad/CadPreviewPage'));
+
+/** Pages this deployment hides (VITE_HIDE_NAV), whichever shell renders them. A note, not a redirect: a stage role's home can be hidden. */
+function HiddenPageGuard({ children }: { children: ReactNode }) {
+  const { t } = useTranslation();
+  const { pathname } = useLocation();
+  if (!isHiddenPage(pathname)) return children;
+  return (
+    <div className="p-8 text-sm text-[var(--color-muted-foreground)]">
+      {t('nav.pageNotUsed')}{' '}
+      <Link to="/" className="underline text-[var(--color-foreground)]">
+        {t('nav.home')}
+      </Link>
+    </div>
+  );
+}
 const ChinaImportRegistry = lazy(
   () => import('./pages/china-import/ChinaImportRegistry'),
 );
@@ -163,7 +174,7 @@ function App() {
         <Onboarding />
         <BrowserRouter>
           <ErrorBoundary>
-          <HiddenPageRedirect>
+          <HiddenPageGuard>
           <Routes>
             <Route path="/login" element={<Login />} />
 
@@ -734,7 +745,7 @@ function App() {
             <Route path="/dashboard" element={<Navigate to="/" replace />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
-          </HiddenPageRedirect>
+          </HiddenPageGuard>
           </ErrorBoundary>
         </BrowserRouter>
       </ToastProvider>
