@@ -353,7 +353,7 @@ function AccountMenu({ collapsed = false }: { collapsed?: boolean }) {
           </div>
           {instances.length > 0 && (
             <div className="py-1 border-b border-[var(--color-border)]">
-              <span className="block px-3 pt-1 pb-0.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-[var(--color-nav-section)]">
+              <span className="block px-3 pt-1 pb-0.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-[var(--color-muted-foreground)]">
                 {t('admin.header.factory', { defaultValue: 'Factory' })}
               </span>
               {instances.map((i) => (
