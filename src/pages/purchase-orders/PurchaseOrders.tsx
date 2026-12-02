@@ -9,7 +9,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { useAuth } from '@/context/auth';
 import { hasAnyRole, PO_WRITE_ROLES } from '@/lib/userRoles';
 import { fullDayLabel } from '@/lib/date';
-import { inr, listPurchaseOrders, type PurchaseOrder } from '@/api/purchaseOrders';
+import { listPurchaseOrders, type PurchaseOrder } from '@/api/purchaseOrders';
 
 const PAGE = 50;
 const STATUS_VARIANT = { open: 'transit', closed: 'ready', cancelled: 'secondary' } as const;
@@ -75,7 +75,6 @@ export default function PurchaseOrders() {
               <th className="whitespace-nowrap px-3 py-2">{t('po.delivery', { defaultValue: 'Delivery' })}</th>
               <th className="whitespace-nowrap px-3 py-2 text-right">{t('po.pieces', { defaultValue: 'Pieces' })}</th>
               <th className="whitespace-nowrap px-3 py-2 text-right">{t('po.dispatched', { defaultValue: 'Dispatched' })}</th>
-              <th className="whitespace-nowrap px-3 py-2 text-right">{t('po.total', { defaultValue: 'Total' })}</th>
               <th className="whitespace-nowrap px-3 py-2">{t('po.status', { defaultValue: 'Status' })}</th>
             </tr>
           </thead>
@@ -95,7 +94,6 @@ export default function PurchaseOrders() {
                 <td className="px-3 py-2.5 text-right tabular-nums text-[var(--color-muted-foreground)]">
                   {po.totals.dispatched}
                 </td>
-                <td className="whitespace-nowrap px-3 py-2.5 text-right font-medium tabular-nums">{inr(po.totals.total)}</td>
                 <td className="px-3 py-2.5">
                   <Badge variant={STATUS_VARIANT[po.status]} className="capitalize">
                     {po.status}
@@ -106,7 +104,7 @@ export default function PurchaseOrders() {
             {loading &&
               Array.from({ length: rows.length ? 1 : 4 }).map((_, i) => (
                 <tr key={`sk${i}`} className="border-t border-[var(--color-border)]">
-                  <td colSpan={7} className="px-3 py-3">
+                  <td colSpan={6} className="px-3 py-3">
                     <Skeleton className="h-4 w-full" />
                   </td>
                 </tr>

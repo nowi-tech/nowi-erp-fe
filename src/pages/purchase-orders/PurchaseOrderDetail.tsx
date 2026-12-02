@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft, ChevronDown, FileText } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge, type BadgeProps } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -46,6 +46,7 @@ export default function PurchaseOrderDetail() {
   const [failed, setFailed] = useState(false);
   const [starting, setStarting] = useState<PurchaseOrderLine | null>(null);
   const [busy, setBusy] = useState(false);
+  const [showDetails, setShowDetails] = useState(false);
 
   const load = useCallback(() => {
     setFailed(false);
@@ -95,40 +96,41 @@ export default function PurchaseOrderDetail() {
           <ArrowLeft size={14} />
           {t('po.title', { defaultValue: 'Purchase orders' })}
         </Link>
-        <div className="mt-2 flex flex-wrap items-center gap-3">
+        <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2">
           <h1 className="font-serif text-3xl font-semibold tracking-tight">
             {po.poNumber}
             <span className="text-[var(--color-muted-foreground)]"> · {po.brand.name}</span>
           </h1>
-          <Badge variant={PO_STATUS_VARIANT[po.status]} className="capitalize">
-            {po.status}
-          </Badge>
-        </div>
-        <div className="mt-2 flex flex-wrap gap-x-6 gap-y-1 text-[13px]">
-          <span>
-            <span className="text-[var(--color-muted-foreground)]">{t('po.poDate', { defaultValue: 'PO date' })}</span>{' '}
-            <span className="tabular-nums">{fullDayLabel(po.poDate)}</span>
-          </span>
-          {po.deliveryDate && (
-            <span>
-              <span className="text-[var(--color-muted-foreground)]">{t('po.delivery', { defaultValue: 'Delivery' })}</span>{' '}
-              <span className="tabular-nums">{fullDayLabel(po.deliveryDate)}</span>
-            </span>
+          {po.status !== 'open' && (
+            <Badge variant={PO_STATUS_VARIANT[po.status]} className="capitalize">
+              {po.status}
+            </Badge>
           )}
-          {po.paymentTerms && <span className="text-[var(--color-muted-foreground)]">{po.paymentTerms}</span>}
+          <div className="ml-auto flex items-center gap-2">
+            {po.fileUrl && (
+              <Button size="sm" variant="outline" onClick={() => window.open(po.fileUrl!, '_blank', 'noopener')}>
+                <FileText size={15} />
+                {t('po.viewFile', { defaultValue: 'View PO file' })}
+              </Button>
+            )}
+            <Button size="sm" variant="outline" aria-expanded={showDetails} onClick={() => setShowDetails((v) => !v)}>
+              {t('po.details', { defaultValue: 'PO details' })}
+              <ChevronDown size={15} className={showDetails ? 'rotate-180 transition-transform' : 'transition-transform'} />
+            </Button>
+          </div>
         </div>
       </header>
 
+      {showDetails && <PoDetails po={po} />}
+
       <section className="overflow-x-auto rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface)]">
-        <table className="w-full min-w-[900px] text-[13px]">
+        <table className="w-full min-w-[760px] text-[13px]">
           <thead className="bg-[var(--color-surface-2)] text-left text-[11px] font-semibold uppercase tracking-wider text-[var(--color-muted-foreground)]">
             <tr>
               <th className="w-10 px-3 py-2">#</th>
               <th className="whitespace-nowrap px-3 py-2">{t('po.style', { defaultValue: 'Style' })}</th>
               <th className="whitespace-nowrap px-3 py-2">{t('po.description', { defaultValue: 'Description' })}</th>
               <th className="whitespace-nowrap px-3 py-2 text-right">{t('po.qty', { defaultValue: 'Qty' })}</th>
-              <th className="whitespace-nowrap px-3 py-2 text-right">{t('po.rate', { defaultValue: 'Rate' })}</th>
-              <th className="whitespace-nowrap px-3 py-2 text-right">{t('po.amount', { defaultValue: 'Amount' })}</th>
               <th className="whitespace-nowrap px-3 py-2">{t('po.progress', { defaultValue: 'Planned · made · dispatched' })}</th>
               <th className="whitespace-nowrap px-3 py-2">{t('po.lots', { defaultValue: 'Lots' })}</th>
               <th className="whitespace-nowrap px-3 py-2" />
@@ -145,11 +147,8 @@ export default function PurchaseOrderDetail() {
                 </td>
                 <td className="px-3 py-2.5">
                   <div className="font-medium">{l.description}</div>
-                  {l.hsn && <div className="text-xs text-[var(--color-muted-foreground)]">HSN {l.hsn}</div>}
                 </td>
                 <td className="px-3 py-2.5 text-right tabular-nums">{l.qty}</td>
-                <td className="whitespace-nowrap px-3 py-2.5 text-right tabular-nums">{inr(l.rate)}</td>
-                <td className="whitespace-nowrap px-3 py-2.5 text-right tabular-nums">{inr(l.amount)}</td>
                 <td className="px-3 py-2.5">
                   <Badge variant={STATE_VARIANT[l.progress.state]} dot>
                     {t(`po.state.${l.progress.state}`, { defaultValue: STATE_LABEL[l.progress.state] })}
@@ -184,15 +183,60 @@ export default function PurchaseOrderDetail() {
         </table>
       </section>
 
-      <div className="ml-auto w-full max-w-xs space-y-1.5 px-3 text-[13px]">
-        <Total label={t('po.pieces', { defaultValue: 'Pieces' })} value={String(po.totals.pieces)} />
-        <Total label={t('po.amount', { defaultValue: 'Amount' })} value={inr(po.totals.amount)} />
-        <Total label={t('po.gstAmount', { defaultValue: 'GST ({{p}}%)', p: po.gstPercent })} value={inr(po.totals.gst)} />
-        <Total strong label={t('po.total', { defaultValue: 'Total' })} value={inr(po.totals.total)} />
-      </div>
-
       <StartLineDialog line={starting} busy={busy} onClose={() => setStarting(null)} onConfirm={start} />
     </div>
+  );
+}
+
+/** What the file said: dates, terms and the money, out of the way of production. */
+function PoDetails({ po }: { po: PurchaseOrder }) {
+  const { t } = useTranslation();
+  const kv = (label: string, value: string | null) =>
+    value ? (
+      <div>
+        <div className="text-xs text-[var(--color-muted-foreground)]">{label}</div>
+        <div className="tabular-nums">{value}</div>
+      </div>
+    ) : null;
+  return (
+    <section className="space-y-4 rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface)] p-4 text-[13px]">
+      <div className="flex flex-wrap gap-x-8 gap-y-3">
+        {kv(t('po.poDate', { defaultValue: 'PO date' }), po.poDate ? fullDayLabel(po.poDate) : null)}
+        {kv(t('po.delivery', { defaultValue: 'Delivery' }), po.deliveryDate ? fullDayLabel(po.deliveryDate) : null)}
+        {kv(t('po.paymentTerms', { defaultValue: 'Payment terms' }), po.paymentTerms)}
+        {kv(t('po.gst', { defaultValue: 'GST %' }), `${po.gstPercent}%`)}
+      </div>
+      <div className="flex flex-wrap items-start gap-6">
+        <table className="text-[13px]">
+          <thead className="text-left text-[11px] font-semibold uppercase tracking-wider text-[var(--color-muted-foreground)]">
+            <tr>
+              <th className="py-1.5 pr-4">#</th>
+              <th className="py-1.5 pr-4">{t('po.hsn', { defaultValue: 'HSN' })}</th>
+              <th className="py-1.5 pr-4 text-right">{t('po.qty', { defaultValue: 'Qty' })}</th>
+              <th className="py-1.5 pr-4 text-right">{t('po.rate', { defaultValue: 'Rate' })}</th>
+              <th className="py-1.5 text-right">{t('po.amount', { defaultValue: 'Amount' })}</th>
+            </tr>
+          </thead>
+          <tbody className="tabular-nums">
+            {po.lines.map((l) => (
+              <tr key={l.id} className="border-t border-[var(--color-border)]">
+                <td className="py-1.5 pr-4 text-[var(--color-muted-foreground)]">{l.lineNo}</td>
+                <td className="py-1.5 pr-4">{l.hsn ?? '—'}</td>
+                <td className="py-1.5 pr-4 text-right">{l.qty}</td>
+                <td className="py-1.5 pr-4 text-right">{l.rate != null ? inr(l.rate) : '—'}</td>
+                <td className="py-1.5 text-right">{l.amount != null ? inr(l.amount) : '—'}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        <div className="ml-auto w-full max-w-xs space-y-1.5 self-end">
+          <Total label={t('po.pieces', { defaultValue: 'Pieces' })} value={String(po.totals.pieces)} />
+          <Total label={t('po.amount', { defaultValue: 'Amount' })} value={inr(po.totals.amount)} />
+          <Total label={t('po.gstAmount', { defaultValue: 'GST ({{p}}%)', p: po.gstPercent })} value={inr(po.totals.gst)} />
+          <Total strong label={t('po.total', { defaultValue: 'Total' })} value={inr(po.totals.total)} />
+        </div>
+      </div>
+    </section>
   );
 }
 

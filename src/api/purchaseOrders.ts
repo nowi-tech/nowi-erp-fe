@@ -10,8 +10,8 @@ export interface PurchaseOrderLine {
   description: string;
   hsn: string | null;
   qty: number;
-  rate: number;
-  amount: number;
+  rate: number | null;
+  amount: number | null;
   style: { id: number; styleId: string | null; workingName: string | null; referenceImage: string | null; lifecycle: string };
   batches: { id: number; batchNo: string; status: string }[];
   progress: { planned: number; made: number; dispatched: number; state: PoLineState };
@@ -21,10 +21,13 @@ export interface PurchaseOrder {
   id: number;
   brand: { id: number; name: string };
   poNumber: string;
-  poDate: string;
+  poDate: string | null;
   deliveryDate: string | null;
   paymentTerms: string | null;
   gstPercent: number;
+  filePath: string | null;
+  /** Signed link to the uploaded PO; only on a single-PO read. */
+  fileUrl?: string | null;
   status: 'open' | 'closed' | 'cancelled';
   notes: string | null;
   lines: PurchaseOrderLine[];
@@ -34,20 +37,44 @@ export interface PurchaseOrder {
 export interface PurchaseOrderInput {
   brandId: number;
   poNumber: string;
-  poDate: string;
+  poDate?: string;
   deliveryDate?: string;
   paymentTerms?: string;
-  gstPercent: number;
+  gstPercent?: number;
+  filePath?: string;
   lines: {
     description: string;
     hsn?: string;
     qty: number;
-    rate: number;
+    rate?: number;
     styleId?: number;
     categoryId?: number;
     gender?: string;
   }[];
 }
+
+/** What the AI read off an uploaded PO; nothing is saved yet. */
+export interface PurchaseOrderDraft {
+  filePath: string;
+  brandId: number | null;
+  brandName: string | null;
+  poNumber: string | null;
+  poDate: string | null;
+  deliveryDate: string | null;
+  paymentTerms: string | null;
+  gstPercent: number | null;
+  lines: {
+    description: string;
+    hsn: string | null;
+    qty: number | null;
+    rate: number | null;
+    categoryId: number | null;
+    gender: string | null;
+  }[];
+}
+
+export const readPurchaseOrder = (objectPath: string) =>
+  apiClient.post<PurchaseOrderDraft>('/api/purchase-orders/read', { objectPath }).then((r) => r.data);
 
 export const listPurchaseOrders = (params: { search?: string; skip?: number; take?: number }) =>
   apiClient
