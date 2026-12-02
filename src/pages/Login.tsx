@@ -274,7 +274,7 @@ async function handleSendOtp(e: FormEvent) {
         />
         <div className="relative flex flex-col items-center justify-between gap-0 p-4 lg:h-full lg:min-h-screen lg:items-start lg:gap-8 lg:p-14">
           <div className="inline-flex items-center rounded-2xl bg-white/95 px-4 py-3 shadow-2xl ring-1 ring-black/5 backdrop-blur-sm w-fit">
-            <Logo size="xl" />
+            <Logo size="xl" className="text-[var(--color-primary)]" />
           </div>
 
           {/* Tagline + copyright are desktop-only */}
@@ -302,7 +302,7 @@ async function handleSendOtp(e: FormEvent) {
           {/* Mobile-only brand mark (the side panel is hidden on mobile) */}
           <div className="mb-8 flex justify-center lg:hidden">
             <div className="inline-flex items-center rounded-2xl bg-white/95 px-5 py-3 shadow-lg ring-1 ring-black/5">
-              <Logo size="lg" />
+              <Logo size="lg" className="text-[var(--color-primary)]" />
             </div>
           </div>
           <div className="mb-8 hidden lg:block">
