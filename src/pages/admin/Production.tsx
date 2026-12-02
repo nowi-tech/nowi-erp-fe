@@ -79,9 +79,14 @@ import {
   PRODUCTION_WRITE_ROLES,
 } from '@/lib/userRoles';
 import { cn } from '@/lib/utils';
+import { FACTORY_MODE } from '@/lib/instance';
 import { Select } from '@/components/ui/select';
 
 type Tab = 'to_start' | 'planning' | 'in_production' | 'completed';
+// Suggested is driven by EasyEcom stock and sales, which a factory deployment doesn't have.
+const TABS: Tab[] = FACTORY_MODE
+  ? ['planning', 'in_production', 'completed']
+  : ['to_start', 'planning', 'in_production', 'completed'];
 
 /** The status chips a tab offers — none on tabs whose list isn't status-filterable. */
 function statusOptions(tab: Tab, canSeeCancelled: boolean): BatchStatus[] {
@@ -162,11 +167,10 @@ export default function Production() {
   // Opens on the floor by default ("what's running right now?"), but honours
   // ?tab= so other pages can deep-link here — e.g. starting a batch elsewhere
   // lands on the Planning tab, its new home.
-  const TABS: Tab[] = ['to_start', 'planning', 'in_production', 'completed'];
   const initialTab = searchParams.get('tab');
   const [tab, setTab] = useState<Tab>(
     // Old links to the Parked tab open Suggested with Parked on.
-    initialTab === 'parked'
+    initialTab === 'parked' && !FACTORY_MODE
       ? 'to_start'
       : (TABS.find((x) => x === initialTab) ?? 'in_production'),
   );
@@ -747,7 +751,7 @@ export default function Production() {
         label: t('admin.production.tabs.completed', { defaultValue: 'Completed' }),
         count: tabCounts?.completed,
       },
-    ],
+    ].filter((x) => TABS.includes(x.key)),
     [t, tabCounts],
   );
 

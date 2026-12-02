@@ -41,7 +41,7 @@ import {
 } from '@/api/styles';
 import { cn } from '@/lib/utils';
 import { POST_SAMPLING } from '@/lib/styleRef';
-import { FABRIC_OPTIONAL } from '@/lib/instance';
+import { FACTORY_MODE } from '@/lib/instance';
 
 import type {
   CategoryWithStyleCode,
@@ -515,7 +515,7 @@ const StyleIntakeForm = forwardRef<StyleIntakeFormHandle, StyleIntakeFormProps>(
 
     const [form, setForm] = useState<FormState>(() => buildInitialForm(style));
     // Submission fork (create + sampling only). Defaults to the net-new path.
-    const [forkMode, setForkMode] = useState<SubmissionForkMode>('new');
+    const [forkMode, setForkMode] = useState<SubmissionForkMode>(FACTORY_MODE ? 'for_brand' : 'new');
     const [forkTarget, setForkTarget] = useState<ForkTarget>(null);
     // Own Style # for the 3rd-party forks — a new code, so a plain input, not the ref picker.
     const [thirdPartyCode, setThirdPartyCode] = useState('');
@@ -769,7 +769,7 @@ const StyleIntakeForm = forwardRef<StyleIntakeFormHandle, StyleIntakeFormProps>(
     const brandOk = !isForBrand || form.brandId != null;
     const factoryOk = !isThirdParty || form.factoryId != null;
     // A new design that will be sampled names its fabric.
-    const fabricRequired = !FABRIC_OPTIONAL && !isEdit && !isChinaImport && !skipsSampling;
+    const fabricRequired = !FACTORY_MODE && !isEdit && !isChinaImport && !skipsSampling;
     const fabricOk = !fabricRequired || form.fabricId != null;
     const isValid =
       nameOk &&
@@ -952,21 +952,34 @@ const StyleIntakeForm = forwardRef<StyleIntakeFormHandle, StyleIntakeFormProps>(
                     onForkModeChange(e.target.value as SubmissionForkMode)
                   }
                 >
-                  <option value="new">
-                    {t('admin.styles.intake.fork.newTitle')}
-                  </option>
-                  <option value="colour">
-                    {t('admin.styles.intake.fork.colourTitle')}
-                  </option>
-                  <option value="relive">
-                    {t('admin.styles.intake.fork.reliveTitle')}
-                  </option>
-                  <option value="third_party_manufactured">
-                    {t('admin.styles.intake.fork.thirdPartyMfgTitle')}
-                  </option>
-                  <option value="for_brand">
-                    {t('admin.styles.intake.fork.forBrandTitle')}
-                  </option>
+                  {FACTORY_MODE ? (
+                    <>
+                      <option value="for_brand">
+                        {t('admin.styles.intake.fork.forBrandTitle')}
+                      </option>
+                      <option value="new">
+                        {t('admin.styles.intake.fork.ownTitle', { defaultValue: 'Own design ({{app}})' })}
+                      </option>
+                    </>
+                  ) : (
+                    <>
+                      <option value="new">
+                        {t('admin.styles.intake.fork.newTitle')}
+                      </option>
+                      <option value="colour">
+                        {t('admin.styles.intake.fork.colourTitle')}
+                      </option>
+                      <option value="relive">
+                        {t('admin.styles.intake.fork.reliveTitle')}
+                      </option>
+                      <option value="third_party_manufactured">
+                        {t('admin.styles.intake.fork.thirdPartyMfgTitle')}
+                      </option>
+                      <option value="for_brand">
+                        {t('admin.styles.intake.fork.forBrandTitle')}
+                      </option>
+                    </>
+                  )}
                 </Select>
                 {/* Describe the chosen path — the dropdown only shows titles. */}
                 <p className="mt-1.5 text-[12px] text-[var(--color-muted-foreground)]">

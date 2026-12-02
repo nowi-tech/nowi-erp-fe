@@ -21,6 +21,7 @@ import type {
   Fabric,
   StyleSource,
 } from '@/api/types';
+import { FACTORY_MODE } from '@/lib/instance';
 import { cn } from '@/lib/utils';
 
 /**
@@ -55,7 +56,7 @@ export default function NewIntake() {
   // Which submission path the form is on (new / colour / based-on). All
   // three land at the same Approval #1 — the sticky footer's submit verb
   // adapts so the action reads true to the choice.
-  const [forkMode, setForkMode] = useState<SubmissionForkMode>('new');
+  const [forkMode, setForkMode] = useState<SubmissionForkMode>(FACTORY_MODE ? 'for_brand' : 'new');
 
   const formRef = useRef<StyleIntakeFormHandle>(null);
 

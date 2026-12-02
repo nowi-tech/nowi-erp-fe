@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next';
 import { cn } from '@/lib/utils';
-import { SAMPLING_ONLY } from '@/lib/instance';
+import { FACTORY_MODE } from '@/lib/instance';
 import { SummaryCard } from '@/components/ui/summary-card';
 import { Skeleton } from '@/components/ui/skeleton';
 import type { DashboardCards } from '@/api/dashboard';
@@ -144,7 +144,7 @@ export default function SummaryCards({ cards, embedded = false }: Props) {
       to: '/?tab=live',
     },
   ];
-  const items = SAMPLING_ONLY
+  const items = FACTORY_MODE
     ? allItems.filter((i) => i.key === 'inSampling').map((i) => ({ ...i, breakdown: undefined }))
     : allItems;
 

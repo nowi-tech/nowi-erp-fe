@@ -20,11 +20,12 @@ import {
   grantUserRole,
   revokeUserRole,
 } from '@/api/users';
+import { FACTORY_MODE } from '@/lib/instance';
 import type { User, UserRole } from '@/api/types';
 
 // Primary role dropdown — every UserRole the FE knows about. Order
 // roughly groups production roles, PD roles, then admin/data.
-const ROLES: UserRole[] = [
+const ALL_ROLES: UserRole[] = [
   'admin',
   // Production / floor
   'production_lead',
@@ -46,6 +47,8 @@ const ROLES: UserRole[] = [
   'design_submitter',
   'cataloguer',
 ];
+// Marketplace cataloguing doesn't exist on a factory deployment.
+const ROLES = FACTORY_MODE ? ALL_ROLES.filter((r) => r !== 'cataloguer') : ALL_ROLES;
 
 interface ApiErrorShape {
   response?: { status?: number; data?: { error?: string; message?: string } };

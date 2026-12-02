@@ -64,7 +64,7 @@ import {
 } from '@/lib/userRoles';
 import { useDebounced } from '@/lib/useDebounced';
 import { formatStyleRef } from '@/lib/styleRef';
-import { HIDDEN_STYLE_TABS, SAMPLING_ONLY } from '@/lib/instance';
+import { HIDDEN_STYLE_TABS, FACTORY_MODE } from '@/lib/instance';
 import { sourceKind, sourceLabel } from '@/lib/styleSource';
 
 /**
@@ -120,7 +120,7 @@ const TABS = ALL_TABS.filter((tk) => !HIDDEN_STYLE_TABS.includes(tk));
 const STATUS_OPTIONS_BY_TAB: Partial<
   Record<DashboardStyleTab, DashboardStatusFilter[]>
 > = {
-  all: SAMPLING_ONLY
+  all: FACTORY_MODE
     ? ['in_sampling', 'sample_approved']
     : ['in_sampling', 'sample_approved', 'ready_to_publish', 'listings_pending', 'live'],
   sampling: ['in_sampling', 'sample_approved'],
@@ -826,7 +826,7 @@ export default function StylesInFlightTable({
   // the cataloguer's queue), so it's CATALOGUER_WRITE-gated, not approver-only.
   // Plain action (no dialog), mirroring the workspace button + the BE @Roles.
   const canStartCataloguing = (row: DashboardStyleRow) =>
-    !SAMPLING_ONLY &&
+    !FACTORY_MODE &&
     row.lifecycle === 'sample_approved' &&
     row.source !== 'china_import' &&
     hasAnyRole(user, CATALOGUER_WRITE_ROLES);

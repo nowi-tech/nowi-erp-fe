@@ -43,9 +43,10 @@ import {
 import { apiErrorMessage } from '@/api/apiClient';
 import { listReviewers } from '@/api/users';
 import { listCollections } from '@/api/collections';
+import { HIDDEN_STYLE_TABS } from '@/lib/instance';
 import type { Collection, Reviewer, Style, UserRole } from '@/api/types';
 
-const TABS: StyleTab[] = [
+const ALL_TABS: StyleTab[] = [
   'inbox',
   'in_sampling',
   'parked',
@@ -57,6 +58,7 @@ const TABS: StyleTab[] = [
   'live',
   'all',
 ];
+const TABS = ALL_TABS.filter((tk) => !HIDDEN_STYLE_TABS.includes(tk));
 
 // Row-action role gates — mirror the legacy StylesTable `RowActions`
 // (and the BE guards) so the queue never shows a button that 403s.

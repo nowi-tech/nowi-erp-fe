@@ -11,12 +11,13 @@ const hidden: string[] = (import.meta.env.VITE_HIDE_NAV ?? '')
 export const HIDDEN_SECTIONS = new Set(hidden.filter((h) => !h.startsWith('/')));
 export const HIDDEN_PATHS = new Set(hidden.filter((h) => h.startsWith('/')));
 
-/** A new design may be submitted without a fabric (set per deployment). */
-export const FABRIC_OPTIONAL = import.meta.env.VITE_FABRIC_OPTIONAL === 'true';
-
-/** Styles stop at sample approval: no cataloguing, live or My work (set per deployment). */
-export const SAMPLING_ONLY = import.meta.env.VITE_SAMPLING_ONLY === 'true';
-export const HIDDEN_STYLE_TABS: string[] = SAMPLING_ONLY ? ['my_work', 'cataloguing', 'live'] : [];
+/**
+ * A contract factory making for brands, not a brand selling online: fabric optional at intake,
+ * intake is For a brand / Own design, styles stop at sample approval (no cataloguing, live,
+ * My work), production has no EasyEcom-driven Suggested tab, no cataloguer role.
+ */
+export const FACTORY_MODE = import.meta.env.VITE_FACTORY_MODE === 'true';
+export const HIDDEN_STYLE_TABS: string[] = FACTORY_MODE ? ['my_work', 'cataloguing', 'live'] : [];
 
 export interface Instance {
   name: string;
