@@ -71,6 +71,10 @@ export default function StartProductionIntakeDialog({
 }) {
   const { t } = useTranslation();
   const isAlt = purpose === 'alteration';
+  // A factory has no "other brand"; every SKU it makes is just a SKU.
+  const addSkuLabel = FACTORY_MODE
+    ? t('admin.production.intake.addSku', { defaultValue: 'Add SKU' })
+    : t('admin.production.intake.addExternal', { defaultValue: "Add another brand's SKU" });
   const toast = useToast();
   const [mode, setMode] = useState<Mode>('existing');
 
@@ -386,6 +390,9 @@ export default function StartProductionIntakeDialog({
                 onQueryChange={setQuery}
                 serverFiltered
                 loading={searching}
+                onAddNew={startExternal}
+                addOnlyWhenNoMatch
+                addNewLabel={addSkuLabel}
                 loadingLabel={t('common.loading', { defaultValue: 'Loading…' })}
                 placeholder={t('admin.production.intake.searchStyle', {
                   defaultValue: 'Search a style by name, code or SKU…',
@@ -399,9 +406,7 @@ export default function StartProductionIntakeDialog({
                 onClick={() => startExternal('')}
                 className="text-xs font-medium text-[var(--color-primary)] hover:underline"
               >
-                {t('admin.production.intake.addExternal', {
-                  defaultValue: "Add another brand's SKU",
-                })}
+                {addSkuLabel}
               </button>
             </>
           )}
