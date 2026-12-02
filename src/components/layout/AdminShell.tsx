@@ -2,182 +2,24 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import {
-  LayoutDashboard,
-  Users,
-  Search,
-  BarChart3,
-  TrendingUp,
-  LineChart,
-  HeartPulse,
-  Factory,
   LogOut,
-  Inbox,
-  Boxes,
-  Scissors,
-  Sparkles,
-  Shirt,
-  Container,
-  Layers,
-  ShoppingCart,
   PanelLeftClose,
   PanelLeft,
-  Database,
   Menu,
   MoreHorizontal,
   X,
   ChevronDown,
-  Undo2,
+  Check,
 } from 'lucide-react';
 import { useAuth } from '@/context/auth';
 import { useLogoutConfirm } from '@/components/auth/useLogoutConfirm';
 import LanguageToggle from '@/components/LanguageToggle';
 import Logo from '@/components/Logo';
 import { cn } from '@/lib/utils';
-import {
-  userAllRoles,
-  ALTERATION_READ_ROLES,
-  DISPATCH_VIEW_ROLES,
-  PRODUCTION_BOARD_READ_ROLES,
-  PRODUCTION_READ_ROLES,
-} from '@/lib/userRoles';
-import type { UserRole } from '@/api/types';
+import { INSTANCES } from '@/lib/instance';
+import { NAV_SECTIONS, isNavItemHidden, type NavItem, type NavSection } from './nav';
+import { userAllRoles } from '@/lib/userRoles';
 import { RailTooltip, SectionFlyout } from '@/components/ui/sidebar-tooltip';
-
-interface NavItem {
-  to: string;
-  end?: boolean;
-  icon: React.ReactNode;
-  labelKey: string;
-  roles: UserRole[];
-}
-
-interface NavSection {
-  /** Stable id — used as the i18n key and the collapse-state key. */
-  id: string;
-  /** i18n key for the small uppercase section header. */
-  titleKey: string;
-  items: NavItem[];
-}
-
-/* Nav follows the simplified post-redesign IA (docs/DASHBOARD_REDESIGN.md):
-   Dashboard · Sampling · Production · Users · Master Data, plus China Import +
-   Fabric Library, plus the floor/stage drop-in surfaces for super_admin. GRN
-   (the dispatch ledger + production challans tab) sits in Overview, not
-   Analytics — it is day-to-day work, not a report. Role-gating is unchanged: an
-   item only renders for roles its route's ProtectedRoute permits. */
-
-// Office roles that see the unified Home (`/`). Mirrors OFFICE_HOME_ROLES in
-// App.tsx and the Home allow-list in docs/DASHBOARD_REDESIGN.md.
-const OFFICE_ROLES: UserRole[] = [
-  'admin',
-  'viewer',
-  'sampling_editor',
-  'sampling_lead',
-  'production_lead',
-  'cataloguer',
-  'fabric_manager',
-];
-
-const PD_ROLES: UserRole[] = [
-  'admin',
-  'sampling_editor',
-  'sampling_lead',
-  'production_lead',
-];
-
-const NAV_SECTIONS: NavSection[] = [
-  {
-    id: 'overview',
-    titleKey: 'admin.nav.sections.overview',
-    items: [
-      // Unified office Home — every office role lands here.
-      { to: '/', end: true, icon: <LayoutDashboard size={18} />, labelKey: 'admin.nav.dashboard', roles: OFFICE_ROLES },
-      // Sits directly under Sampling: production work starts from the
-      // forecast, so it belongs in the main flow, not buried in Analytics.
-      { to: '/admin/production', icon: <Factory size={18} />, labelKey: 'admin.nav.productionPipeline', roles: [...PRODUCTION_BOARD_READ_ROLES] },
-      // GRN (the /admin/dispatches surface — production challans tab + floor
-      // dispatch ledger). Kept above Inventory Health so it stays inside the
-      // mobile bottom nav's first 4 role-visible items.
-      { to: '/admin/dispatches', icon: <Container size={18} />, labelKey: 'admin.nav.grn', roles: [...DISPATCH_VIEW_ROLES] },
-      // Old Sampling registry (the legacy Styles page). RETIRED from the nav —
-      // the Dashboard ("Sampling") is now the single sampling surface. The
-      // /styles ROUTE stays (the dashboard drill-down + intake still use it),
-      // only the nav entry is hidden via empty roles. No further development is
-      // needed on this page; leave it as-is until it's removed for good.
-      // ponytail: empty roles = hidden from all (roles.some(...) is false).
-      { to: '/styles', end: true, icon: <Shirt size={18} />, labelKey: 'admin.nav.styles', roles: [] },
-      // Locator (labelled "Production") is RETIRED from the nav — it collided
-      // with the Production pipeline board above, which is the surface
-      // production work actually starts from. The /admin/locator ROUTE stays
-      // live (SKU drill-down still links to it); only the entry is hidden.
-      // ponytail: empty roles = hidden from all (roles.some(...) is false).
-      { to: '/admin/locator', icon: <Search size={18} />, labelKey: 'admin.nav.production', roles: [] },
-    ],
-  },
-  {
-    id: 'analytics',
-    titleKey: 'admin.nav.sections.analytics',
-    items: [
-      // Inventory Health leads the section (the priority screen). Note the mobile
-      // bottom nav shows only the first 4 role-visible items across ALL sections,
-      // so everything from Production KPIs down already lives in "More".
-      { to: '/admin/analytics/inventory-health', icon: <HeartPulse size={18} />, labelKey: 'admin.nav.inventoryHealth', roles: [...PRODUCTION_READ_ROLES] },
-      // Hidden from the nav on request; the /admin/production-kpis route stays live for direct URLs.
-      // ponytail: empty roles = hidden from all (roles.some(...) is false).
-      { to: '/admin/production-kpis', icon: <BarChart3 size={18} />, labelKey: 'admin.nav.productionKpis', roles: [] },
-      { to: '/admin/sales-kpis', icon: <TrendingUp size={18} />, labelKey: 'admin.nav.salesKpis', roles: ['admin', 'viewer'] },
-      { to: '/admin/analytics/fulfilment', icon: <LineChart size={18} />, labelKey: 'admin.nav.analyticsFulfilment', roles: ['admin', 'viewer'] },
-    ],
-  },
-  {
-    id: 'returns',
-    titleKey: 'admin.nav.sections.returns',
-    items: [
-      { to: '/admin/returns', icon: <Undo2 size={18} />, labelKey: 'admin.nav.alteration', roles: [...ALTERATION_READ_ROLES] },
-    ],
-  },
-  {
-    id: 'productDevelopment',
-    titleKey: 'admin.nav.sections.productDevelopment',
-    items: [
-      // China Import is a simple, separate flow for NW- prefixed imported
-      // styles. HIDDEN from the nav (empty roles) alongside the retired Styles
-      // registry — but the /china-import ROUTE stays live (unlike sampling, it
-      // has no Dashboard replacement: it's the only place to list AND create
-      // china_import styles). Reachable by direct URL; restore roles to unhide.
-      // ponytail: empty roles = hidden from all (roles.some(...) is false).
-      { to: '/china-import', icon: <Container size={18} />, labelKey: 'admin.nav.chinaImport', roles: [] },
-      // Fabric Library = the master fabric catalogue used across styles.
-      // fabric_manager is added inline (not via PD_ROLES) so the fabric desk
-      // sees the fabric library without gaining the other PD_ROLES nav links.
-      { to: '/fabric-library', icon: <Layers size={18} />, labelKey: 'admin.nav.fabricLibrary', roles: [...PD_ROLES, 'fabric_manager'] },
-      { to: '/fabric-orders', icon: <ShoppingCart size={18} />, labelKey: 'admin.nav.fabricOrders', roles: [...PD_ROLES, 'fabric_manager'] },
-    ],
-  },
-  {
-    id: 'production',
-    titleKey: 'admin.nav.sections.production',
-    items: [
-      // Floor surfaces — drop-in links for the owner only. The routes still
-      // permit 'admin' / floor roles in ProtectedRoute; this hides the nav
-      // entries (and with them the whole section) from everyone but super_admin.
-      { to: '/floor', icon: <Boxes size={18} />, labelKey: 'admin.nav.floor', roles: ['super_admin'] },
-      { to: '/stitching', icon: <Scissors size={18} />, labelKey: 'admin.nav.stitching', roles: ['super_admin'] },
-      { to: '/finishing', icon: <Sparkles size={18} />, labelKey: 'admin.nav.finishing', roles: ['super_admin'] },
-    ],
-  },
-  {
-    id: 'administration',
-    titleKey: 'admin.nav.sections.administration',
-    items: [
-      { to: '/admin/edit-requests', icon: <Inbox size={18} />, labelKey: 'admin.nav.editRequests', roles: ['admin'] },
-      { to: '/admin/users', icon: <Users size={18} />, labelKey: 'admin.nav.users', roles: ['admin'] },
-      // Master-data hub for production_lead (+ admin). Hosts future master-data
-      // tables (vendors / skus / settings).
-      { to: '/data', icon: <Database size={18} />, labelKey: 'admin.nav.masterData', roles: ['admin', 'production_lead'] },
-    ],
-  },
-];
 
 const SIDEBAR_KEY = 'nowi.sidebarCollapsed';
 const GROUPS_KEY = 'nowi.sidebarGroups';
@@ -413,15 +255,11 @@ function PageContext() {
   );
 }
 
-/**
- * Account menu — the single home for user identity + the logout action.
- * Sits in the header. Avatar + name + role caption open a dropdown that
- * restates the role and exposes Logout. Identity lives here only — the
- * sidebar no longer repeats it.
- */
-function AccountMenu({ compact = false }: { compact?: boolean }) {
+/** Account menu at the foot of the sidebar: identity, the factory switcher (admins) and Logout. */
+function AccountMenu({ collapsed = false }: { collapsed?: boolean }) {
   const { t } = useTranslation();
   const { user } = useAuth();
+  const instances = userAllRoles(user).includes('admin') ? INSTANCES : [];
   const { requestLogout, dialog: logoutDialog } = useLogoutConfirm();
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -448,7 +286,10 @@ function AccountMenu({ compact = false }: { compact?: boolean }) {
   const roleLabel = t(`roles.${user.role}` as const);
 
   return (
-    <div ref={rootRef} className="relative">
+    <div
+      ref={rootRef}
+      className="relative shrink-0 border-t border-[var(--color-border)] p-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))]"
+    >
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
@@ -456,9 +297,9 @@ function AccountMenu({ compact = false }: { compact?: boolean }) {
         aria-expanded={open}
         aria-label={t('admin.header.accountMenu')}
         className={cn(
-          'flex items-center gap-2 rounded-[var(--radius-md)] transition-colors',
-          'hover:bg-[var(--color-muted)]',
-          compact ? 'p-0.5' : 'pl-1 pr-1.5 py-1',
+          'flex w-full items-center gap-2 rounded-[var(--radius-md)] transition-colors',
+          'hover:bg-[var(--color-nav-hover-bg)]',
+          collapsed ? 'justify-center p-0.5' : 'pl-1 pr-1.5 py-1',
         )}
       >
         <span
@@ -467,22 +308,22 @@ function AccountMenu({ compact = false }: { compact?: boolean }) {
         >
           {initials(user.name)}
         </span>
-        {!compact && (
-          <span className="min-w-0 hidden md:block text-left">
-            <span className="block text-sm font-medium text-[var(--color-foreground)] truncate max-w-[14ch]">
+        {!collapsed && (
+          <span className="min-w-0 flex-1 text-left">
+            <span className="block text-sm font-medium text-[var(--color-foreground)] truncate">
               {user.name}
             </span>
-            <span className="block text-[11px] text-[var(--color-muted-foreground)] truncate max-w-[14ch]">
-              {roleLabel}
+            <span className="block text-[11px] text-[var(--color-muted-foreground)] truncate">
+              {instances.find((i) => i.current)?.name ?? roleLabel}
             </span>
           </span>
         )}
-        {!compact && (
+        {!collapsed && (
           <ChevronDown
             size={14}
             className={cn(
-              'shrink-0 text-[var(--color-muted-foreground)] transition-transform hidden md:block',
-              open && 'rotate-180',
+              'shrink-0 text-[var(--color-muted-foreground)] transition-transform',
+              !open && 'rotate-180',
             )}
           />
         )}
@@ -493,7 +334,7 @@ function AccountMenu({ compact = false }: { compact?: boolean }) {
           role="menu"
           aria-label={t('admin.header.accountMenu')}
           className={cn(
-            'absolute right-0 top-full mt-1.5 z-50 min-w-[13rem]',
+            'absolute left-2 bottom-full mb-1.5 z-50 min-w-[13rem]',
             'rounded-[var(--radius-lg)] border border-[var(--color-border)]',
             'bg-[var(--color-header-menu-bg)] shadow-[var(--shadow-pop)]',
             'py-1 animate-in fade-in zoom-in-95 duration-100',
@@ -510,6 +351,30 @@ function AccountMenu({ compact = false }: { compact?: boolean }) {
               {roleLabel}
             </span>
           </div>
+          {instances.length > 0 && (
+            <div className="py-1 border-b border-[var(--color-border)]">
+              <span className="block px-3 pt-1 pb-0.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-[var(--color-muted-foreground)]">
+                {t('admin.header.factory', { defaultValue: 'Factory' })}
+              </span>
+              {instances.map((i) => (
+                <a
+                  key={i.url}
+                  href={i.current ? undefined : i.url}
+                  role="menuitem"
+                  aria-current={i.current || undefined}
+                  className={cn(
+                    'flex w-full items-center gap-2 px-3 py-2 text-sm transition-colors',
+                    i.current
+                      ? 'font-medium text-[var(--color-foreground)]'
+                      : 'text-[var(--color-foreground-2)] hover:bg-[var(--color-nav-hover-bg)] hover:text-[var(--color-foreground)]',
+                  )}
+                >
+                  <span className="flex-1 truncate">{i.name}</span>
+                  {i.current && <Check size={15} className="shrink-0 text-[var(--color-primary)]" />}
+                </a>
+              ))}
+            </div>
+          )}
           <button
             type="button"
             role="menuitem"
@@ -567,8 +432,8 @@ export default function AdminShell() {
     if (allRoles.length === 0) return [];
     return NAV_SECTIONS.map((s) => ({
       ...s,
-      items: s.items.filter((it) =>
-        it.roles.some((r) => allRoles.includes(r)),
+      items: s.items.filter(
+        (it) => !isNavItemHidden(s.id, it.to) && it.roles.some((r) => allRoles.includes(r)),
       ),
     })).filter((s) => s.items.length > 0);
   }, [allRoles]);
@@ -597,7 +462,7 @@ export default function AdminShell() {
       {/* ── Desktop sidebar (persistent rail) ── */}
       <aside
         className={cn(
-          'hidden lg:flex lg:sticky lg:top-0 lg:h-screen shrink-0 border-r border-[var(--color-border)] flex-col bg-[var(--color-sidebar)] transition-[width] duration-200',
+          'hidden lg:flex lg:sticky lg:top-0 lg:z-30 lg:h-screen shrink-0 border-r border-[var(--color-border)] flex-col bg-[var(--color-sidebar)] transition-[width] duration-200',
           collapsed ? 'w-[4.25rem]' : 'w-64',
         )}
       >
@@ -634,14 +499,13 @@ export default function AdminShell() {
             {collapsed ? <PanelLeft size={18} /> : <PanelLeftClose size={18} />}
           </button>
         </div>
-        {/* The sidebar owns navigation only — user identity / logout live in
-            the header's account menu, so there is no footer here. */}
         <NavBody
           sections={sections}
           collapsed={collapsed}
           collapsedGroups={collapsedGroups}
           onToggleGroup={toggleGroup}
         />
+        <AccountMenu collapsed={collapsed} />
       </aside>
 
       {/* ── Mobile drawer (off-canvas, hamburger-triggered) ── */}
@@ -678,6 +542,7 @@ export default function AdminShell() {
               onToggleGroup={toggleGroup}
               onNavigate={() => setDrawerOpen(false)}
             />
+            <AccountMenu />
           </aside>
         </div>
       )}
@@ -686,9 +551,9 @@ export default function AdminShell() {
       <div className="flex-1 flex flex-col min-w-0">
         {/* ── Top header ──
             Global / contextual controls ONLY — no nav links (the sidebar
-            owns navigation). Left: page-context breadcrumb (+ mobile menu
-            trigger / logo). Right: language toggle and the account menu
-            (the single home for identity + logout). */}
+            owns navigation, and the account menu sits at its foot). Left:
+            page-context breadcrumb (+ mobile menu trigger / logo). Right:
+            language toggle. */}
         <header className="sticky top-0 z-20 border-b border-[var(--color-border)] bg-[var(--color-surface)]/95 backdrop-blur px-3 sm:px-5 h-14">
           <div className="flex items-center justify-between gap-3 h-full">
             {/* Left — context */}
@@ -717,11 +582,6 @@ export default function AdminShell() {
             {/* Right — global controls */}
             <div className="flex items-center gap-2 sm:gap-3">
               <LanguageToggle />
-              <span
-                aria-hidden
-                className="h-6 w-px bg-[var(--color-border)] hidden sm:block"
-              />
-              <AccountMenu />
             </div>
           </div>
         </header>

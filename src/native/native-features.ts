@@ -4,6 +4,7 @@ import { Network } from '@capacitor/network';
 import { Dialog } from '@capacitor/dialog';
 import { StatusBar, Style } from '@capacitor/status-bar';
 import { me as fetchMe } from '@/api/auth';
+import { APP_NAME } from '@/lib/instance';
 
 /**
  * APK-only UX hardening for factory use (no-op on the website):
@@ -56,7 +57,7 @@ export async function initNativeFeatures(): Promise<void> {
         return;
       }
       void Dialog.confirm({
-        title: 'Exit NOWI ERP?',
+        title: `Exit ${APP_NAME} ERP?`,
         message: 'Do you want to close the app?',
         okButtonTitle: 'Exit',
         cancelButtonTitle: 'Stay',

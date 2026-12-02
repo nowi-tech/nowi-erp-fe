@@ -3,6 +3,7 @@ import LanguageDetector from 'i18next-browser-languagedetector';
 import { initReactI18next } from 'react-i18next';
 import en from './en.json';
 import hi from './hi.json';
+import { APP_NAME } from '@/lib/instance';
 
 export type AppLanguage = 'en' | 'hi';
 
@@ -21,7 +22,7 @@ void i18n
       caches: ['localStorage'],
       lookupLocalStorage: 'nowi.lang',
     },
-    interpolation: { escapeValue: false },
+    interpolation: { escapeValue: false, defaultVariables: { app: APP_NAME } },
   });
 
 export function setLanguage(lang: AppLanguage): void {

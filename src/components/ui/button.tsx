@@ -13,7 +13,7 @@ const buttonVariants = cva(
         // Primary: blue gradient + inset highlight + tinted blue shadow
         // (matches design `C.accent` → `C.accentDeep`).
         default:
-          'text-white bg-gradient-to-b from-[var(--color-primary)] to-[var(--color-primary-hover)] shadow-[inset_0_1px_0_rgba(255,255,255,0.18),0_0_0_1px_#1a2f96,0_4px_12px_rgba(34,64,196,0.28)]',
+          'text-white bg-gradient-to-b from-[var(--color-primary)] to-[var(--color-primary-hover)] shadow-[inset_0_1px_0_rgba(255,255,255,0.18),0_0_0_1px_var(--color-primary-hover),0_4px_12px_color-mix(in_srgb,var(--color-primary)_28%,transparent)]',
         // Destructive: red gradient (design `C.danger` → `C.dangerDeep`).
         destructive:
           'text-white bg-gradient-to-b from-[var(--color-destructive)] to-[var(--color-destructive-strong)] shadow-[inset_0_1px_0_rgba(255,255,255,0.2),0_0_0_1px_#a8201d,0_4px_12px_rgba(220,38,38,0.32)]',

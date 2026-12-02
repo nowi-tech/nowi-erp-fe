@@ -1,6 +1,6 @@
 {
   "common": {
-    "appName": "NOWI ERP",
+    "appName": "{{app}} ERP",
     "loading": "लोड हो रहा है…",
     "pullToRefresh": "रिफ़्रेश करने के लिए खींचें",
     "releaseToRefresh": "छोड़ने पर रिफ़्रेश होगा",
@@ -80,6 +80,7 @@
   },
   "nav": {
     "home": "Home",
+    "pageNotUsed": "यह पेज यहाँ इस्तेमाल नहीं होता।",
     "lots": "Lots",
     "profile": "Profile",
     "dashboard": "Dashboard",
@@ -210,7 +211,7 @@
       "genderM": "Men",
       "genderU": "Unisex",
       "category": "Category",
-      "styleIdHint": "नए combo से नया NOWI Style ID बनेगा (जैसे NOWIWDR1001)",
+      "styleIdHint": "नए combo से नया Style ID बनेगा",
       "sizeMatrix": "Size Matrix",
       "notes": "Notes (optional)",
       "remark": "Remark (optional)",
@@ -743,7 +744,7 @@
     "done": "हो गया",
     "floor_manager": {
       "slide1": {
-        "title": "NOWI ERP में आपका स्वागत है",
+        "title": "{{app}} ERP में आपका स्वागत है",
         "body": "Vendors से lot लें, stitching masters को assign करें, और production चालू रखें।"
       },
       "slide2": {
@@ -761,7 +762,7 @@
     },
     "stitching_master": {
       "slide1": {
-        "title": "NOWI ERP में आपका स्वागत है",
+        "title": "{{app}} ERP में आपका स्वागत है",
         "body": "जो lot आप सिलते हैं — फ़ोन से track करें।"
       },
       "slide2": {
@@ -775,7 +776,7 @@
     },
     "finishing_master": {
       "slide1": {
-        "title": "NOWI ERP में आपका स्वागत है",
+        "title": "{{app}} ERP में आपका स्वागत है",
         "body": "हर lot को finishing और dispatch तक track करें।"
       },
       "slide2": {
@@ -789,7 +790,7 @@
     },
     "admin": {
       "slide1": {
-        "title": "NOWI ERP में आपका स्वागत है",
+        "title": "{{app}} ERP में आपका स्वागत है",
         "body": "Cutting, stitching, finishing और dispatch — हर stage की पूरी visibility आपके पास है।"
       },
       "slide2": {
@@ -803,7 +804,7 @@
     },
     "data_manager": {
       "slide1": {
-        "title": "NOWI ERP में आपका स्वागत है",
+        "title": "{{app}} ERP में आपका स्वागत है",
         "body": "Master data साफ़ रखें — vendors, SKUs और floor का data।"
       },
       "slide2": {
@@ -817,7 +818,7 @@
     },
     "viewer": {
       "slide1": {
-        "title": "NOWI ERP में आपका स्वागत है",
+        "title": "{{app}} ERP में आपका स्वागत है",
         "body": "Lots, dispatches और floor activity देख सकते हैं।"
       },
       "slide2": {
@@ -831,7 +832,7 @@
     }
   },
   "pwa": {
-    "installTitle": "NOWI ERP Install करें",
+    "installTitle": "{{app}} ERP Install करें",
     "installBody": "App को home screen पर add करें — जल्दी खुलेगा।",
     "installButton": "Install करें",
     "dismissButton": "अभी नहीं"
