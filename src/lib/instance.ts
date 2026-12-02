@@ -3,13 +3,13 @@
 export const APP_NAME: string = import.meta.env.VITE_APP_NAME;
 export const LOGO_URL: string = import.meta.env.VITE_LOGO_URL;
 
-/** Sidebar section ids this deployment hides, e.g. `analytics,returns`. */
-export const HIDDEN_SECTIONS = new Set(
-  (import.meta.env.VITE_HIDE_SECTIONS ?? '')
-    .split(',')
-    .map((s: string) => s.trim())
-    .filter(Boolean),
-);
+/** What this deployment hides: sidebar section ids and page paths, e.g. `analytics,/admin/edit-requests`. */
+const hidden: string[] = (import.meta.env.VITE_HIDE_NAV ?? '')
+  .split(',')
+  .map((s: string) => s.trim())
+  .filter(Boolean);
+export const HIDDEN_SECTIONS = new Set(hidden.filter((h) => !h.startsWith('/')));
+export const HIDDEN_PATHS = new Set(hidden.filter((h) => h.startsWith('/')));
 
 export interface Instance {
   name: string;

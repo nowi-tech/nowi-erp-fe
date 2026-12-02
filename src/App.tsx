@@ -9,6 +9,7 @@ import Onboarding from './components/Onboarding';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { hideSplash } from './native/capacitor-init';
 import { markChunkLoadSucceeded } from './lib/chunk-reload';
+import { isHiddenPage } from './components/layout/nav';
 
 import Login from './pages/Login';
 import SsoSkucast from './pages/SsoSkucast';
@@ -27,6 +28,12 @@ import {
 import type { UserRole } from './api/types';
 
 const AdminShell = lazy(() => import('./components/layout/AdminShell'));
+
+/** Pages this deployment hides (VITE_HIDE_NAV) go home, whichever shell renders them. */
+function HiddenPageRedirect({ children }: { children: ReactNode }) {
+  const { pathname } = useLocation();
+  return isHiddenPage(pathname) ? <Navigate to="/" replace /> : children;
+}
 const Home = lazy(() => import('./pages/Home'));
 const Locator = lazy(() => import('./pages/admin/Locator'));
 const SkuDetail = lazy(() => import('./pages/admin/SkuDetail'));
@@ -156,6 +163,7 @@ function App() {
         <Onboarding />
         <BrowserRouter>
           <ErrorBoundary>
+          <HiddenPageRedirect>
           <Routes>
             <Route path="/login" element={<Login />} />
 
@@ -726,6 +734,7 @@ function App() {
             <Route path="/dashboard" element={<Navigate to="/" replace />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
+          </HiddenPageRedirect>
           </ErrorBoundary>
         </BrowserRouter>
       </ToastProvider>
