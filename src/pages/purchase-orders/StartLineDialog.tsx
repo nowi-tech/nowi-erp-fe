@@ -4,14 +4,20 @@ import { Plus, Trash2 } from 'lucide-react';
 import { Dialog } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { useToast } from '@/components/ui/toast';
 import SizePills from '@/components/production/SizePills';
+import TailorPicker from '@/components/production/TailorPicker';
+import FabricPicker from '@/components/styles/intake/FabricPicker';
+import { listFabrics } from '@/api/styles';
+import type { Fabric } from '@/api/types';
 import { SIZE_PRESETS } from '@/lib/sizes';
 import type { CreateBatchBody } from '@/api/production';
 import type { PurchaseOrderLine } from '@/api/purchaseOrders';
 
 type Lot = Record<string, number>;
 
-/** Splits a PO line into one or more lots for the pipeline; a total off the line qty warns, never blocks. */
+/** Splits a PO line into one or more lots, for the pipeline or straight to the floor; a total off the line qty warns, never blocks. */
 export default function StartLineDialog({
   line,
   busy,
@@ -26,11 +32,23 @@ export default function StartLineDialog({
   const { t } = useTranslation();
   const [sizes, setSizes] = useState<string[]>([]);
   const [lots, setLots] = useState<Lot[]>([{}]);
+  // Straight to the floor: one tailor and fabric for this start; cutting records each lot's own metres.
+  const [used, setUsed] = useState<string[]>(['']);
+  const [tailorId, setTailorId] = useState<number | null>(null);
+  const [fabrics, setFabrics] = useState<Fabric[]>([]);
+  const [fabricPick, setFabricPick] = useState<{ fabricId: number; fabricColourId: number | null } | null>(null);
+  const toast = useToast();
 
   useEffect(() => {
     if (!line) return;
     setSizes([]);
     setLots([{}]);
+    setUsed(['']);
+    setTailorId(null);
+    setFabricPick(null);
+    void listFabrics()
+      .then(setFabrics)
+      .catch(() => toast.show(t('admin.production.fabricPlan.loadError', { defaultValue: 'Could not load fabrics.' }), 'error'));
   }, [line]);
 
   if (!line) return null;
@@ -48,14 +66,18 @@ export default function StartLineDialog({
     setLots((prev) => prev.map((l, j) => (j === i ? { ...l, [size]: n } : l)));
   };
 
-  const submit = () =>
+  const fabricColourId = fabricPick?.fabricColourId ?? undefined;
+  const filled = lots.map((l, i) => ({ l, used: Number(used[i]) || 0 })).filter((x) => lotTotal(x.l) > 0);
+  const canSendDirect = tailorId != null && fabricColourId != null && filled.length > 0 && filled.every((x) => x.used > 0);
+
+  const submit = (direct: boolean) =>
     onConfirm(
-      lots
-        .filter((l) => lotTotal(l) > 0)
-        .map((l) => ({
+      filled.map(({ l, used: metres }) => ({
           origin: 'style',
           styleId: line.style.id,
           productionType: 'bulk',
+          fabricColourId,
+          ...(direct ? { directToProduction: true, tailorId: tailorId ?? undefined, fabricUsed: metres } : {}),
           items: ordered
             .filter((s) => (l[s] ?? 0) > 0)
             .map((s) => ({ sku: `${code}-${s}`, size: s, qtyPlanned: l[s] })),
@@ -80,7 +102,11 @@ export default function StartLineDialog({
       }
       footer={
         <div className="flex w-full flex-wrap items-center justify-between gap-2">
-          <span className={`text-sm ${diff === 0 ? 'text-[var(--color-muted-foreground)]' : 'text-amber-700'}`}>
+          <span
+            className={`text-[13px] tabular-nums ${
+              diff === 0 || total === 0 ? 'text-[var(--color-muted-foreground)]' : 'font-medium text-[var(--status-rework-ink)]'
+            }`}
+          >
             {t('po.start.total', { defaultValue: '{{total}} of {{target}} pcs', total, target })}
             {diff > 0 && ` · ${t('po.start.over', { defaultValue: 'over by {{n}}', n: diff })}`}
             {diff < 0 && total > 0 && ` · ${t('po.start.short', { defaultValue: 'short by {{n}}', n: -diff })}`}
@@ -89,10 +115,13 @@ export default function StartLineDialog({
             <Button variant="outline" onClick={onClose} disabled={busy}>
               {t('common.cancel', { defaultValue: 'Cancel' })}
             </Button>
-            <Button onClick={submit} disabled={busy || total === 0}>
+            <Button variant="outline" onClick={() => submit(false)} disabled={busy || total === 0}>
+              {t('po.start.toPipeline', { defaultValue: 'Add to pipeline · {{n}}', n: total })}
+            </Button>
+            <Button onClick={() => submit(true)} disabled={busy || total === 0 || !canSendDirect}>
               {busy
                 ? t('common.saving', { defaultValue: 'Saving…' })
-                : t('po.start.toPipeline', { defaultValue: 'Add to pipeline · {{n}}', n: total })}
+                : t('po.start.toProduction', { defaultValue: 'Send to production · {{n}}', n: total })}
             </Button>
           </div>
         </div>
@@ -100,7 +129,7 @@ export default function StartLineDialog({
     >
       <div className="space-y-4">
         <div>
-          <div className="mb-1 text-xs text-[var(--color-muted-foreground)]">
+          <div className="mb-2 text-xs font-medium text-[var(--color-muted-foreground)]">
             {t('po.start.sizes', { defaultValue: 'Pick sizes' })}
           </div>
           <SizePills
@@ -111,55 +140,99 @@ export default function StartLineDialog({
         </div>
 
         {ordered.length > 0 && (
-          <table className="w-full text-sm">
-            <thead className="text-left text-xs text-[var(--color-muted-foreground)]">
-              <tr>
-                <th className="py-1 pr-2">{t('po.start.lot', { defaultValue: 'Lot' })}</th>
-                {ordered.map((s) => (
-                  <th key={s} className="px-1 py-1 text-center">{s}</th>
-                ))}
-                <th className="px-1 py-1 text-right">{t('po.pieces', { defaultValue: 'Pieces' })}</th>
-                <th />
-              </tr>
-            </thead>
-            <tbody>
-              {lots.map((l, i) => (
-                <tr key={i} className="border-t border-[var(--color-border)]">
-                  <td className="py-1.5 pr-2 text-[var(--color-muted-foreground)]">{i + 1}</td>
+          <div className="overflow-x-auto">
+            <table className="text-[13px]">
+              <thead className="text-left text-[11px] font-semibold uppercase tracking-wider text-[var(--color-muted-foreground)]">
+                <tr>
+                  <th className="w-12 py-1.5 pr-3">{t('po.start.lot', { defaultValue: 'Lot' })}</th>
                   {ordered.map((s) => (
-                    <td key={s} className="px-1 py-1.5">
+                    <th key={s} className="px-1 py-1.5 text-center normal-case tracking-normal">{s}</th>
+                  ))}
+                  <th className="py-1.5 pl-4 pr-1 text-right">{t('po.pieces', { defaultValue: 'Pieces' })}</th>
+                  <th className="py-1.5 pl-4 pr-1 text-center">{t('po.start.fabricUsed', { defaultValue: 'Fabric (m)' })}</th>
+                  <th />
+                </tr>
+              </thead>
+              <tbody>
+                {lots.map((l, i) => (
+                  <tr key={i} className="border-t border-[var(--color-border)]">
+                    <td className="py-1.5 pr-3 tabular-nums text-[var(--color-muted-foreground)]">{i + 1}</td>
+                    {ordered.map((s) => (
+                      <td key={s} className="px-1 py-1.5">
+                        <Input
+                          className="h-9 w-16 px-1 text-center text-[13px] tabular-nums"
+                          type="number"
+                          min={0}
+                          value={l[s] ? String(l[s]) : ''}
+                          onChange={(e) => setQty(i, s, e.target.value)}
+                        />
+                      </td>
+                    ))}
+                    <td className="py-1.5 pl-4 pr-1 text-right font-medium tabular-nums">{lotTotal(l)}</td>
+                    <td className="py-1.5 pl-4 pr-1">
                       <Input
-                        className="h-9 w-16 text-center text-[13px]"
+                        className="h-9 w-20 px-1 text-center text-[13px] tabular-nums"
                         type="number"
+                        inputMode="decimal"
                         min={0}
-                        value={l[s] ? String(l[s]) : ''}
-                        onChange={(e) => setQty(i, s, e.target.value)}
+                        step="0.01"
+                        value={used[i] ?? ''}
+                        onChange={(e) => setUsed((prev) => prev.map((u, j) => (j === i ? e.target.value : u)))}
                       />
                     </td>
-                  ))}
-                  <td className="px-1 py-1.5 text-right tabular-nums">{lotTotal(l)}</td>
-                  <td className="py-1.5 pl-1">
-                    {lots.length > 1 && (
-                      <Button
-                        size="xs"
-                        variant="outline"
-                        aria-label={t('po.start.removeLot', { defaultValue: 'Remove lot' })}
-                        onClick={() => setLots((prev) => prev.filter((_, j) => j !== i))}
-                      >
-                        <Trash2 size={14} />
-                      </Button>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+                    <td className="w-10 py-1.5 pl-2">
+                      {lots.length > 1 && (
+                        <Button
+                          size="xs"
+                          variant="ghost"
+                          className="h-9 w-9 px-0 text-[var(--color-muted-foreground)] hover:text-[var(--color-destructive)]"
+                          aria-label={t('po.start.removeLot', { defaultValue: 'Remove lot' })}
+                          onClick={() => {
+                            setLots((prev) => prev.filter((_, j) => j !== i));
+                            setUsed((prev) => prev.filter((_, j) => j !== i));
+                          }}
+                        >
+                          <Trash2 size={14} />
+                        </Button>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
         {ordered.length > 0 && (
-          <Button size="sm" variant="outline" onClick={() => setLots((prev) => [...prev, {}])}>
-            <Plus size={16} />
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => {
+              setLots((prev) => [...prev, {}]);
+              setUsed((prev) => [...prev, '']);
+            }}
+          >
+            <Plus size={15} />
             {t('po.start.addLot', { defaultValue: 'Add lot' })}
           </Button>
+        )}
+
+        {ordered.length > 0 && (
+          <div className="grid gap-3 border-t border-[var(--color-border)] pt-4 sm:grid-cols-2">
+            <div className="space-y-1.5">
+              <Label>{t('po.start.tailor', { defaultValue: 'Tailor' })}</Label>
+              <TailorPicker value={tailorId} onChange={(id) => setTailorId(id ?? null)} />
+            </div>
+            <div className="space-y-1.5">
+              <Label>{t('admin.production.intake.fabricLabel', { defaultValue: 'Fabric' })}</Label>
+              <FabricPicker
+                fabrics={fabrics}
+                fabricId={fabricPick?.fabricId ?? null}
+                fabricColourId={fabricPick?.fabricColourId ?? null}
+                onChange={(c) => setFabricPick(c ? { fabricId: c.fabricId, fabricColourId: c.fabricColourId } : null)}
+                onFabricCreated={(f) => setFabrics((fs) => [...fs, f])}
+              />
+            </div>
+          </div>
         )}
       </div>
     </Dialog>

@@ -104,13 +104,16 @@ export default function NewPurchaseOrder() {
   };
 
   const cell = 'px-1.5 py-1.5 align-top';
+  const head = 'whitespace-nowrap px-1.5 py-2';
   const small = 'h-9 text-[13px]';
+  // Matches the brand picker's h-12 trigger so the header row lines up.
+  const dateTrigger = 'h-12 w-full rounded-[10px] text-[15px] [&>span]:flex-1 [&>span]:text-left';
 
   return (
-    <div className="space-y-5 p-4 md:p-6">
-      <h1 className="text-xl font-semibold">{t('po.new', { defaultValue: 'New PO' })}</h1>
+    <div className="space-y-5">
+      <h1 className="font-serif text-3xl font-semibold tracking-tight">{t('po.new', { defaultValue: 'New PO' })}</h1>
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      <section className="grid gap-x-4 gap-y-3 rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface)] p-4 sm:grid-cols-2 lg:grid-cols-3">
         <div>
           <Label>{t('po.brand', { defaultValue: 'Brand' })} *</Label>
           <PartyPicker role="brand" value={brandId} onChange={setBrandId} />
@@ -121,11 +124,11 @@ export default function NewPurchaseOrder() {
         </div>
         <div>
           <Label>{t('po.poDate', { defaultValue: 'PO date' })} *</Label>
-          <DatePicker value={poDate} onChange={setPoDate} />
+          <DatePicker className="block" triggerClassName={dateTrigger} value={poDate} onChange={setPoDate} />
         </div>
         <div>
           <Label>{t('po.delivery', { defaultValue: 'Delivery' })}</Label>
-          <DatePicker value={deliveryDate} onChange={setDeliveryDate} />
+          <DatePicker className="block" triggerClassName={dateTrigger} value={deliveryDate} onChange={setDeliveryDate} />
         </div>
         <div>
           <Label>{t('po.paymentTerms', { defaultValue: 'Payment terms' })}</Label>
@@ -135,22 +138,22 @@ export default function NewPurchaseOrder() {
           <Label>{t('po.gst', { defaultValue: 'GST %' })}</Label>
           <Input type="number" min={0} max={100} value={gst} onChange={(e) => setGst(e.target.value)} />
         </div>
-      </div>
+      </section>
 
-      <div className="overflow-x-auto rounded-[var(--radius)] border border-[var(--color-border)] bg-[var(--color-surface)]">
-        <table className="w-full min-w-[900px] text-sm">
-          <thead className="text-left text-xs text-[var(--color-muted-foreground)]">
+      <section className="overflow-x-auto rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface)]">
+        <table className="w-full min-w-[900px] text-[13px]">
+          <thead className="bg-[var(--color-surface-2)] text-left text-[11px] font-semibold uppercase tracking-wider text-[var(--color-muted-foreground)]">
             <tr>
-              <th className={cell}>#</th>
-              <th className={cell}>{t('po.description', { defaultValue: 'Description' })} *</th>
-              <th className={cell}>{t('po.hsn', { defaultValue: 'HSN' })}</th>
-              <th className={cell}>{t('po.qty', { defaultValue: 'Qty' })} *</th>
-              <th className={cell}>{t('po.rate', { defaultValue: 'Rate' })} *</th>
-              <th className={cell}>{t('po.repeatStyle', { defaultValue: 'Existing Style #' })}</th>
-              <th className={cell}>{t('po.category', { defaultValue: 'Category' })}</th>
-              <th className={cell}>{t('po.gender', { defaultValue: 'Gender' })}</th>
-              <th className={`${cell} text-right`}>{t('po.amount', { defaultValue: 'Amount' })}</th>
-              <th className={cell} />
+              <th className={`${head} w-8 pl-3`}>#</th>
+              <th className={head}>{t('po.description', { defaultValue: 'Description' })} *</th>
+              <th className={head}>{t('po.hsn', { defaultValue: 'HSN' })}</th>
+              <th className={head}>{t('po.qty', { defaultValue: 'Qty' })} *</th>
+              <th className={head}>{t('po.rate', { defaultValue: 'Rate' })} *</th>
+              <th className={head}>{t('po.repeatStyle', { defaultValue: 'Existing Style #' })}</th>
+              <th className={head}>{t('po.category', { defaultValue: 'Category' })}</th>
+              <th className={head}>{t('po.gender', { defaultValue: 'Gender' })}</th>
+              <th className={`${head} text-right`}>{t('po.amount', { defaultValue: 'Amount' })}</th>
+              <th className={`${head} pr-3`} />
             </tr>
           </thead>
           <tbody>
@@ -158,7 +161,7 @@ export default function NewPurchaseOrder() {
               const repeat = l.styleCode.trim() !== '';
               return (
                 <tr key={i} className="border-t border-[var(--color-border)]">
-                  <td className={`${cell} pt-3.5 text-[var(--color-muted-foreground)]`}>{i + 1}</td>
+                  <td className={`${cell} pl-3 pt-3.5 tabular-nums text-[var(--color-muted-foreground)]`}>{i + 1}</td>
                   <td className={cell}>
                     <Input className={small} value={l.description} onChange={(e) => setLine(i, { description: e.target.value })} />
                   </td>
@@ -196,12 +199,13 @@ export default function NewPurchaseOrder() {
                       ))}
                     </Select>
                   </td>
-                  <td className={`${cell} pt-3.5 text-right tabular-nums`}>{inr(amount(l))}</td>
-                  <td className={cell}>
+                  <td className={`${cell} whitespace-nowrap pt-3.5 text-right font-medium tabular-nums`}>{inr(amount(l))}</td>
+                  <td className={`${cell} w-10 pr-3`}>
                     {lines.length > 1 && (
                       <Button
                         size="xs"
-                        variant="outline"
+                        variant="ghost"
+                        className="h-9 w-9 px-0 text-[var(--color-muted-foreground)] hover:text-[var(--color-destructive)]"
                         aria-label={t('po.removeLine', { defaultValue: 'Remove line' })}
                         onClick={() => setLines((prev) => prev.filter((_, j) => j !== i))}
                       >
@@ -214,20 +218,23 @@ export default function NewPurchaseOrder() {
             })}
           </tbody>
         </table>
-      </div>
-      <Button size="sm" variant="outline" onClick={() => setLines((prev) => [...prev, { ...EMPTY_LINE }])}>
-        <Plus size={16} />
-        {t('po.addLine', { defaultValue: 'Add line' })}
-      </Button>
+      </section>
 
-      <div className="ml-auto w-full max-w-xs space-y-1 text-sm">
-        <Row label={t('po.pieces', { defaultValue: 'Pieces' })} value={String(pieces)} />
-        <Row label={t('po.amount', { defaultValue: 'Amount' })} value={inr(subtotal)} />
-        <Row label={t('po.gstAmount', { defaultValue: 'GST ({{p}}%)', p: Number(gst) || 0 })} value={inr(gstAmount)} />
-        <Row strong label={t('po.total', { defaultValue: 'Total' })} value={inr(subtotal + gstAmount)} />
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <Button size="sm" variant="outline" onClick={() => setLines((prev) => [...prev, { ...EMPTY_LINE }])}>
+          <Plus size={15} />
+          {t('po.addLine', { defaultValue: 'Add line' })}
+        </Button>
+
+        <div className="w-full max-w-xs space-y-1.5 px-3 text-[13px]">
+          <Row label={t('po.pieces', { defaultValue: 'Pieces' })} value={String(pieces)} />
+          <Row label={t('po.amount', { defaultValue: 'Amount' })} value={inr(subtotal)} />
+          <Row label={t('po.gstAmount', { defaultValue: 'GST ({{p}}%)', p: Number(gst) || 0 })} value={inr(gstAmount)} />
+          <Row strong label={t('po.total', { defaultValue: 'Total' })} value={inr(subtotal + gstAmount)} />
+        </div>
       </div>
 
-      <div className="flex justify-end gap-2">
+      <div className="flex justify-end gap-2 border-t border-[var(--color-border)] pt-4">
         <Button variant="outline" onClick={() => navigate('/purchase-orders')} disabled={saving}>
           {t('common.cancel', { defaultValue: 'Cancel' })}
         </Button>
@@ -241,8 +248,8 @@ export default function NewPurchaseOrder() {
 
 function Row({ label, value, strong = false }: { label: string; value: string; strong?: boolean }) {
   return (
-    <div className={`flex justify-between ${strong ? 'border-t border-[var(--color-border)] pt-1 font-semibold' : ''}`}>
-      <span className="text-[var(--color-muted-foreground)]">{label}</span>
+    <div className={`flex justify-between ${strong ? 'border-t border-[var(--color-border)] pt-2 text-sm font-semibold' : ''}`}>
+      <span className={strong ? '' : 'text-[var(--color-muted-foreground)]'}>{label}</span>
       <span className="tabular-nums">{value}</span>
     </div>
   );
