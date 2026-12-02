@@ -11,6 +11,7 @@ import { ALL_TIME_FROM_ISO, DateRangePicker } from '@/components/ui/DateRangePic
 import { FilterRail } from '@/components/ui/filter-rail';
 import { useAuth } from '@/context/auth';
 import { hasAnyRole, DESIGN_SUBMIT_ROLES } from '@/lib/userRoles';
+import { HIDDEN_STYLE_TABS } from '@/lib/instance';
 import {
   getDashboardCards,
   type DashboardCards,
@@ -41,11 +42,10 @@ const VALID_TABS: DashboardStyleTab[] = [
 ];
 
 function tabFromParam(value: string | null): DashboardStyleTab {
-  return VALID_TABS.includes(value as DashboardStyleTab)
-    ? (value as DashboardStyleTab)
-    : // No (or unknown) ?tab= → land on the role-aware "My work" queue (the
-      // first tab in the table), not the full unfiltered list.
-      'my_work';
+  const tab = value as DashboardStyleTab;
+  // No (or unknown) ?tab= → the role-aware "My work" queue, or All where that tab is hidden.
+  if (VALID_TABS.includes(tab) && !HIDDEN_STYLE_TABS.includes(tab)) return tab;
+  return HIDDEN_STYLE_TABS.includes('my_work') ? 'all' : 'my_work';
 }
 
 /** YYYY-MM-DD for a date `n` days before today (0 = today), in the user's

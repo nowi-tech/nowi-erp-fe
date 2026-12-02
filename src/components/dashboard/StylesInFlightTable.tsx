@@ -64,6 +64,7 @@ import {
 } from '@/lib/userRoles';
 import { useDebounced } from '@/lib/useDebounced';
 import { formatStyleRef } from '@/lib/styleRef';
+import { HIDDEN_STYLE_TABS, SAMPLING_ONLY } from '@/lib/instance';
 import { sourceKind, sourceLabel } from '@/lib/styleSource';
 
 /**
@@ -98,7 +99,7 @@ interface Props {
 // queue (approver → pending approvals; sampling author → their own in-progress
 // sampling; cataloguer → the cataloguing queue), the default tab + the target
 // of the "My work" summary card.
-const TABS: DashboardStyleTab[] = [
+const ALL_TABS: DashboardStyleTab[] = [
   'my_work',
   'all',
   'sampling',
@@ -108,6 +109,7 @@ const TABS: DashboardStyleTab[] = [
   // no STATUS_OPTIONS_BY_TAB entry, so its status-filter control auto-hides.
   'parked',
 ];
+const TABS = ALL_TABS.filter((tk) => !HIDDEN_STYLE_TABS.includes(tk));
 
 // Multi-select status filter options per tab — only the statuses REACHABLE in
 // that tab, so the filter narrows without offering dead choices. Tabs with one
@@ -118,13 +120,9 @@ const TABS: DashboardStyleTab[] = [
 const STATUS_OPTIONS_BY_TAB: Partial<
   Record<DashboardStyleTab, DashboardStatusFilter[]>
 > = {
-  all: [
-    'in_sampling',
-    'sample_approved',
-    'ready_to_publish',
-    'listings_pending',
-    'live',
-  ],
+  all: SAMPLING_ONLY
+    ? ['in_sampling', 'sample_approved']
+    : ['in_sampling', 'sample_approved', 'ready_to_publish', 'listings_pending', 'live'],
   sampling: ['in_sampling', 'sample_approved'],
   cataloguing: ['ready_to_publish', 'listings_pending'],
   my_work: ['in_sampling', 'ready_to_publish', 'listings_pending'],
@@ -828,6 +826,7 @@ export default function StylesInFlightTable({
   // the cataloguer's queue), so it's CATALOGUER_WRITE-gated, not approver-only.
   // Plain action (no dialog), mirroring the workspace button + the BE @Roles.
   const canStartCataloguing = (row: DashboardStyleRow) =>
+    !SAMPLING_ONLY &&
     row.lifecycle === 'sample_approved' &&
     row.source !== 'china_import' &&
     hasAnyRole(user, CATALOGUER_WRITE_ROLES);

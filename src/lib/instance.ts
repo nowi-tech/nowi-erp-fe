@@ -14,6 +14,10 @@ export const HIDDEN_PATHS = new Set(hidden.filter((h) => h.startsWith('/')));
 /** A new design may be submitted without a fabric (set per deployment). */
 export const FABRIC_OPTIONAL = import.meta.env.VITE_FABRIC_OPTIONAL === 'true';
 
+/** Styles stop at sample approval: no cataloguing, live or My work (set per deployment). */
+export const SAMPLING_ONLY = import.meta.env.VITE_SAMPLING_ONLY === 'true';
+export const HIDDEN_STYLE_TABS: string[] = SAMPLING_ONLY ? ['my_work', 'cataloguing', 'live'] : [];
+
 export interface Instance {
   name: string;
   url: string;

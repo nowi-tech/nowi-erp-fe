@@ -77,6 +77,7 @@ import {
 import { cn, isHttpUrl } from '@/lib/utils';
 import { ActivityTimeline } from '@/components/ui/activity-timeline';
 import { POST_SAMPLING, formatStyleRef } from '@/lib/styleRef';
+import { SAMPLING_ONLY } from '@/lib/instance';
 import GoLiveDialog from '@/components/styles/GoLiveDialog';
 import SampleApproveDialog from '@/components/styles/SampleApproveDialog';
 import { isThirdPartyKind, sourceKind, sourceLabel } from '@/lib/styleSource';
@@ -468,7 +469,7 @@ export default function StyleWorkspace() {
     roles.some((r) => APPROVER_ROLES.includes(r)) && !isChinaImport;
   // sample_approved → cataloguing (status=pending)
   const canStartCataloguing =
-    canApproveGoToMarket && style.lifecycle === 'sample_approved';
+    !SAMPLING_ONLY && canApproveGoToMarket && style.lifecycle === 'sample_approved';
   // Same gate the pipeline endpoint uses; a live style needs no forecast to be produced.
   const canProduce =
     style.lifecycle === 'live' && roles.some((r) => PRODUCTION_WRITE_ROLES.includes(r));

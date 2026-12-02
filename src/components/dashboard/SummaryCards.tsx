@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next';
 import { cn } from '@/lib/utils';
+import { SAMPLING_ONLY } from '@/lib/instance';
 import { SummaryCard } from '@/components/ui/summary-card';
 import { Skeleton } from '@/components/ui/skeleton';
 import type { DashboardCards } from '@/api/dashboard';
@@ -84,7 +85,7 @@ export default function SummaryCards({ cards, embedded = false }: Props) {
     to: '/?tab=my_work',
   };
 
-  const items: SummaryCard[] = [
+  const allItems: SummaryCard[] = [
     firstCard,
     {
       key: 'inSampling',
@@ -143,6 +144,9 @@ export default function SummaryCards({ cards, embedded = false }: Props) {
       to: '/?tab=live',
     },
   ];
+  const items = SAMPLING_ONLY
+    ? allItems.filter((i) => i.key === 'inSampling').map((i) => ({ ...i, breakdown: undefined }))
+    : allItems;
 
   return (
     <div
