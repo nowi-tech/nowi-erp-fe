@@ -193,7 +193,7 @@ export default function Production() {
   });
   const [typeFilter, setTypeFilter] = useState<ProductionType | ''>(() => {
     const v = searchParams.get('type');
-    return v === 'low_moq' || v === 'bulk' ? v : '';
+    return !FACTORY_MODE && (v === 'low_moq' || v === 'bulk') ? v : '';
   });
   // Brand: '' = all · 'own' = Nowi's own goods (no brand) · a brand id as a string.
   const [brandFilter, setBrandFilter] = useState(() => {

@@ -11,8 +11,8 @@ import TailorPicker from '@/components/production/TailorPicker';
 import FabricPicker from '@/components/styles/intake/FabricPicker';
 import { listFabrics } from '@/api/styles';
 import type { Fabric } from '@/api/types';
-import { SIZE_PRESETS } from '@/lib/sizes';
-import type { CreateBatchBody } from '@/api/production';
+import { SIZE_PRESETS, sizeKey } from '@/lib/sizes';
+import { getStyleSizes, type CreateBatchBody } from '@/api/production';
 import type { PurchaseOrderLine } from '@/api/purchaseOrders';
 
 type Lot = Record<string, number>;
@@ -37,10 +37,17 @@ export default function StartLineDialog({
   const [tailorId, setTailorId] = useState<number | null>(null);
   const [fabrics, setFabrics] = useState<Fabric[]>([]);
   const [fabricPick, setFabricPick] = useState<{ fabricId: number; fabricColourId: number | null } | null>(null);
+  // A repeat style's saved SKU per size; only a size it never had gets `<Style #>-<size>`.
+  const [known, setKnown] = useState<Record<string, string>>({});
   const toast = useToast();
 
   useEffect(() => {
     if (!line) return;
+    let live = true;
+    setKnown({});
+    void getStyleSizes(line.style.id)
+      .then((r) => live && setKnown(Object.fromEntries(r.sizes.map((z) => [sizeKey(z.size), z.sku]))))
+      .catch(() => undefined);
     setSizes([]);
     setLots([{}]);
     setUsed(['']);
@@ -49,6 +56,9 @@ export default function StartLineDialog({
     void listFabrics()
       .then(setFabrics)
       .catch(() => toast.show(t('admin.production.fabricPlan.loadError', { defaultValue: 'Could not load fabrics.' }), 'error'));
+    return () => {
+      live = false;
+    };
   }, [line]);
 
   if (!line) return null;
@@ -80,14 +90,14 @@ export default function StartLineDialog({
           ...(direct ? { directToProduction: true, tailorId: tailorId ?? undefined, fabricUsed: metres } : {}),
           items: ordered
             .filter((s) => (l[s] ?? 0) > 0)
-            .map((s) => ({ sku: `${code}-${s}`, size: s, qtyPlanned: l[s] })),
+            .map((s) => ({ sku: known[sizeKey(s)] ?? `${code}-${s}`, size: s, qtyPlanned: l[s] })),
         })),
     );
 
   return (
     <Dialog
       open
-      onClose={onClose}
+      onClose={busy ? () => undefined : onClose}
       confirmOnClose={dirty && !busy}
       maxWidthClassName="max-w-3xl"
       title={

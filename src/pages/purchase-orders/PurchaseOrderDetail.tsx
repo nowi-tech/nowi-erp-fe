@@ -7,7 +7,7 @@ import { Badge, type BadgeProps } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useToast } from '@/components/ui/toast';
 import { useAuth } from '@/context/auth';
-import { hasAnyRole, PRODUCTION_WRITE_ROLES } from '@/lib/userRoles';
+import { hasAnyRole, PRODUCTION_WRITE_ROLES, STYLE_VIEW_ROLES } from '@/lib/userRoles';
 import { fullDayLabel } from '@/lib/date';
 import { apiErrorMessage } from '@/api/apiClient';
 import type { CreateBatchBody } from '@/api/production';
@@ -42,6 +42,7 @@ export default function PurchaseOrderDetail() {
   const { id } = useParams();
   const { user } = useAuth();
   const canEdit = hasAnyRole(user, PRODUCTION_WRITE_ROLES);
+  const canOpenStyle = hasAnyRole(user, STYLE_VIEW_ROLES);
   const [po, setPo] = useState<PurchaseOrder | null>(null);
   const [failed, setFailed] = useState(false);
   const [starting, setStarting] = useState<PurchaseOrderLine | null>(null);
@@ -141,9 +142,13 @@ export default function PurchaseOrderDetail() {
               <tr key={l.id} className="border-t border-[var(--color-border)] align-top">
                 <td className="px-3 py-2.5 tabular-nums text-[var(--color-muted-foreground)]">{l.lineNo}</td>
                 <td className="whitespace-nowrap px-3 py-2.5 font-semibold">
-                  <Link to={`/styles/${l.style.styleId ?? l.style.id}`} className="text-[var(--color-primary)] hover:underline">
-                    {l.style.styleId ?? '—'}
-                  </Link>
+                  {canOpenStyle ? (
+                    <Link to={`/styles/${l.style.styleId ?? l.style.id}`} className="text-[var(--color-primary)] hover:underline">
+                      {l.style.styleId ?? '—'}
+                    </Link>
+                  ) : (
+                    (l.style.styleId ?? '—')
+                  )}
                 </td>
                 <td className="px-3 py-2.5">
                   <div className="font-medium">{l.description}</div>

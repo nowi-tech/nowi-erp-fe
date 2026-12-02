@@ -55,6 +55,7 @@ export default function NewPurchaseOrder() {
     setLines((prev) => prev.map((l, j) => (j === i ? { ...l, ...patch } : l)));
 
   const readFile = async (file: File) => {
+    const prevName = fileName;
     setReading(true);
     setFileName(file.name);
     try {
@@ -75,8 +76,7 @@ export default function NewPurchaseOrder() {
         })),
       );
     } catch (e) {
-      setDraft(null);
-      setFileName('');
+      setFileName(prevName);
       toast.show(apiErrorMessage(e) ?? (e instanceof Error ? e.message : "Couldn't read the PO."), 'error');
     } finally {
       setReading(false);

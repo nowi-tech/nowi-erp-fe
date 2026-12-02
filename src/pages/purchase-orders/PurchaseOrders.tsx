@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { Plus } from 'lucide-react';
@@ -25,18 +25,22 @@ export default function PurchaseOrders() {
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
+  // Only the latest request may update the list; an older search answering late is dropped.
+  const latest = useRef(0);
 
   const load = useCallback(
     (skip: number) => {
+      const req = ++latest.current;
       setLoading(true);
       setFailed(false);
       listPurchaseOrders({ search: search || undefined, skip, take: PAGE })
         .then((r) => {
+          if (req !== latest.current) return;
           setRows((prev) => (skip === 0 ? r.rows : [...prev, ...r.rows]));
           setTotal(r.total);
         })
-        .catch(() => setFailed(true))
-        .finally(() => setLoading(false));
+        .catch(() => req === latest.current && setFailed(true))
+        .finally(() => req === latest.current && setLoading(false));
     },
     [search],
   );
