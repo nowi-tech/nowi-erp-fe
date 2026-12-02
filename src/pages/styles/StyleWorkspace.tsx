@@ -81,6 +81,7 @@ import { FACTORY_MODE } from '@/lib/instance';
 import GoLiveDialog from '@/components/styles/GoLiveDialog';
 import SampleApproveDialog from '@/components/styles/SampleApproveDialog';
 import { isThirdPartyKind, sourceKind, sourceLabel } from '@/lib/styleSource';
+import { lifecycleKey } from '@/lib/styleLifecycle';
 
 // Roles allowed to add a new colour (spawn a sibling submission). Adding a
 // colour is a CREATE-flavoured action — colourways are finished-goods /
@@ -545,7 +546,7 @@ export default function StyleWorkspace() {
   // The lifecycle badge's label. The stage pill is suppressed when it would
   // just repeat this (e.g. the `live` stage pill is literally "Live"), so the
   // header never shows the same word twice.
-  const lifecycleLabel = t(`admin.styles.lifecycle.${style.lifecycle}`);
+  const lifecycleLabel = t(lifecycleKey(style.lifecycle, style.sampleApproval != null), { defaultValue: 'Approved' });
 
   // Section card chrome — Stitch's "surface card with header strip" look,
   // rendered in the app's tokens (surface / border / radius), not the
