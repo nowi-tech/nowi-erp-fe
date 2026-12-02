@@ -11,6 +11,8 @@ export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), 'VITE_');
   const appName = env.VITE_APP_NAME || 'NOWI';
   const logoUrl = env.VITE_LOGO_URL || '';
+  // Nowi (no name set) keeps its logo; another deployment without a logo shows its name as text.
+  const textLogo = !logoUrl && !!env.VITE_APP_NAME;
 
   return {
     build: {
@@ -20,7 +22,7 @@ export default defineConfig(({ mode }) => {
       'import.meta.env.VITE_SENTRY_DSN': JSON.stringify(sentryDsn),
       'import.meta.env.VITE_APP_VERSION': JSON.stringify(release),
       'import.meta.env.VITE_APP_NAME': JSON.stringify(appName),
-      'import.meta.env.VITE_LOGO_URL': JSON.stringify(logoUrl || '/logo-bg-removed.png'),
+      'import.meta.env.VITE_LOGO_URL': JSON.stringify(textLogo ? '' : logoUrl || '/logo-bg-removed.png'),
     },
     plugins: [
       react(),
@@ -28,7 +30,11 @@ export default defineConfig(({ mode }) => {
         name: 'instance-brand',
         transformIndexHtml: (html) => {
           const out = html.replaceAll('NOWI', appName);
-          return logoUrl ? out.replace(/\/logo-(bg-removed|light)\.png/g, logoUrl) : out;
+          if (logoUrl) return out.replace(/\/logo-(bg-removed|light)\.png/g, logoUrl);
+          if (!textLogo) return out;
+          return out
+            .replace(/<link\s+rel="icon"[^>]*\/>/g, '')
+            .replace(/<img\s+src="\/logo-bg-removed\.png"[^>]*\/>/, `<span style="font-size: 28px; font-weight: 600; color: #14213d">${appName}</span>`);
         },
       },
       sentryVitePlugin({

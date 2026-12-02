@@ -10,6 +10,13 @@ const SIZES: Record<LogoSize, string> = {
   xl: 'h-16',
 };
 
+const TEXT_SIZES: Record<LogoSize, string> = {
+  sm: 'text-sm',
+  md: 'text-lg',
+  lg: 'text-2xl',
+  xl: 'text-4xl',
+};
+
 export default function Logo({
   size = 'md',
   className,
@@ -17,6 +24,13 @@ export default function Logo({
   size?: LogoSize;
   className?: string;
 }) {
+  if (!LOGO_URL) {
+    return (
+      <span className={cn(TEXT_SIZES[size], 'font-semibold tracking-tight select-none', className)}>
+        {APP_NAME}
+      </span>
+    );
+  }
   return (
     <img
       src={LOGO_URL}
