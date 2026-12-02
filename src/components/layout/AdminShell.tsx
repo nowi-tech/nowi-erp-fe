@@ -255,11 +255,11 @@ function PageContext() {
   );
 }
 
-/** Account menu at the foot of the sidebar: identity, the factory switcher (admins) and Logout. */
+/** Account menu at the foot of the sidebar: identity, the factory switcher (owner only) and Logout. */
 function AccountMenu({ collapsed = false }: { collapsed?: boolean }) {
   const { t } = useTranslation();
   const { user } = useAuth();
-  const instances = userAllRoles(user).includes('admin') ? INSTANCES : [];
+  const instances = userAllRoles(user).includes('super_admin') ? INSTANCES : [];
   const { requestLogout, dialog: logoutDialog } = useLogoutConfirm();
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
