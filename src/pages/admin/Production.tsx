@@ -786,6 +786,7 @@ export default function Production() {
                 {t('admin.production.originStyle', { defaultValue: 'From style' })}
               </option>
             </select>
+            {!FACTORY_MODE && (
             <select
               value={typeFilter}
               onChange={(e) => setTypeFilter(e.target.value as ProductionType | '')}
@@ -798,6 +799,7 @@ export default function Production() {
               <option value="low_moq">{productionTypeLabel(t, 'low_moq')}</option>
               <option value="bulk">{productionTypeLabel(t, 'bulk')}</option>
             </select>
+            )}
             <select
               value={brandFilter}
               onChange={(e) => setBrandFilter(e.target.value)}

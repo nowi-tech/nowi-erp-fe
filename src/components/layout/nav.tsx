@@ -24,7 +24,7 @@ import {
   PRODUCTION_BOARD_READ_ROLES,
   PRODUCTION_READ_ROLES,
 } from '@/lib/userRoles';
-import { HIDDEN_PATHS, HIDDEN_SECTIONS } from '@/lib/instance';
+import { FACTORY_MODE, HIDDEN_PATHS, HIDDEN_SECTIONS } from '@/lib/instance';
 import type { UserRole } from '@/api/types';
 
 export interface NavItem {
@@ -69,6 +69,8 @@ const PD_ROLES: UserRole[] = [
   'production_lead',
 ];
 
+const GRN_ITEM: NavItem = { to: '/admin/dispatches', icon: <Container size={18} />, labelKey: 'admin.nav.grn', roles: [...DISPATCH_VIEW_ROLES] };
+
 export const NAV_SECTIONS: NavSection[] = [
   {
     id: 'overview',
@@ -98,7 +100,7 @@ export const NAV_SECTIONS: NavSection[] = [
       // Production board and GRN lead the section; the section sits under
       // Overview so both stay in the mobile bottom nav's first 4 items.
       { to: '/admin/production', icon: <Factory size={18} />, labelKey: 'admin.nav.productionPipeline', roles: [...PRODUCTION_BOARD_READ_ROLES] },
-      { to: '/admin/dispatches', icon: <Container size={18} />, labelKey: 'admin.nav.grn', roles: [...DISPATCH_VIEW_ROLES] },
+      ...(FACTORY_MODE ? [] : [GRN_ITEM]),
       // China Import is a simple, separate flow for NW- prefixed imported
       // styles. HIDDEN from the nav (empty roles) alongside the retired Styles
       // registry — but the /china-import ROUTE stays live (unlike sampling, it
@@ -111,6 +113,8 @@ export const NAV_SECTIONS: NavSection[] = [
       // sees the fabric library without gaining the other PD_ROLES nav links.
       { to: '/fabric-library', icon: <Layers size={18} />, labelKey: 'admin.nav.fabricLibrary', roles: [...PD_ROLES, 'fabric_manager'] },
       { to: '/fabric-orders', icon: <ShoppingCart size={18} />, labelKey: 'admin.nav.fabricOrders', roles: [...PD_ROLES, 'fabric_manager'] },
+      // A factory has no phone bottom bar to keep GRN in, so it closes the section.
+      ...(FACTORY_MODE ? [GRN_ITEM] : []),
     ],
   },
   {
