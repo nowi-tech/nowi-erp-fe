@@ -76,13 +76,6 @@ export const NAV_SECTIONS: NavSection[] = [
     items: [
       // Unified office Home — every office role lands here.
       { to: '/', end: true, icon: <LayoutDashboard size={18} />, labelKey: 'admin.nav.dashboard', roles: OFFICE_ROLES },
-      // Sits directly under Sampling: production work starts from the
-      // forecast, so it belongs in the main flow, not buried in Analytics.
-      { to: '/admin/production', icon: <Factory size={18} />, labelKey: 'admin.nav.productionPipeline', roles: [...PRODUCTION_BOARD_READ_ROLES] },
-      // GRN (the /admin/dispatches surface — production challans tab + floor
-      // dispatch ledger). Kept above Inventory Health so it stays inside the
-      // mobile bottom nav's first 4 role-visible items.
-      { to: '/admin/dispatches', icon: <Container size={18} />, labelKey: 'admin.nav.grn', roles: [...DISPATCH_VIEW_ROLES] },
       // Old Sampling registry (the legacy Styles page). RETIRED from the nav —
       // the Dashboard ("Sampling") is now the single sampling surface. The
       // /styles ROUTE stays (the dashboard drill-down + intake still use it),
@@ -96,6 +89,28 @@ export const NAV_SECTIONS: NavSection[] = [
       // live (SKU drill-down still links to it); only the entry is hidden.
       // ponytail: empty roles = hidden from all (roles.some(...) is false).
       { to: '/admin/locator', icon: <Search size={18} />, labelKey: 'admin.nav.production', roles: [] },
+    ],
+  },
+  {
+    id: 'productDevelopment',
+    titleKey: 'admin.nav.sections.productDevelopment',
+    items: [
+      // Production board and GRN lead the section; the section sits under
+      // Overview so both stay in the mobile bottom nav's first 4 items.
+      { to: '/admin/production', icon: <Factory size={18} />, labelKey: 'admin.nav.productionPipeline', roles: [...PRODUCTION_BOARD_READ_ROLES] },
+      { to: '/admin/dispatches', icon: <Container size={18} />, labelKey: 'admin.nav.grn', roles: [...DISPATCH_VIEW_ROLES] },
+      // China Import is a simple, separate flow for NW- prefixed imported
+      // styles. HIDDEN from the nav (empty roles) alongside the retired Styles
+      // registry — but the /china-import ROUTE stays live (unlike sampling, it
+      // has no Dashboard replacement: it's the only place to list AND create
+      // china_import styles). Reachable by direct URL; restore roles to unhide.
+      // ponytail: empty roles = hidden from all (roles.some(...) is false).
+      { to: '/china-import', icon: <Container size={18} />, labelKey: 'admin.nav.chinaImport', roles: [] },
+      // Fabric Library = the master fabric catalogue used across styles.
+      // fabric_manager is added inline (not via PD_ROLES) so the fabric desk
+      // sees the fabric library without gaining the other PD_ROLES nav links.
+      { to: '/fabric-library', icon: <Layers size={18} />, labelKey: 'admin.nav.fabricLibrary', roles: [...PD_ROLES, 'fabric_manager'] },
+      { to: '/fabric-orders', icon: <ShoppingCart size={18} />, labelKey: 'admin.nav.fabricOrders', roles: [...PD_ROLES, 'fabric_manager'] },
     ],
   },
   {
@@ -118,24 +133,6 @@ export const NAV_SECTIONS: NavSection[] = [
     titleKey: 'admin.nav.sections.returns',
     items: [
       { to: '/admin/returns', icon: <Undo2 size={18} />, labelKey: 'admin.nav.alteration', roles: [...ALTERATION_READ_ROLES] },
-    ],
-  },
-  {
-    id: 'productDevelopment',
-    titleKey: 'admin.nav.sections.productDevelopment',
-    items: [
-      // China Import is a simple, separate flow for NW- prefixed imported
-      // styles. HIDDEN from the nav (empty roles) alongside the retired Styles
-      // registry — but the /china-import ROUTE stays live (unlike sampling, it
-      // has no Dashboard replacement: it's the only place to list AND create
-      // china_import styles). Reachable by direct URL; restore roles to unhide.
-      // ponytail: empty roles = hidden from all (roles.some(...) is false).
-      { to: '/china-import', icon: <Container size={18} />, labelKey: 'admin.nav.chinaImport', roles: [] },
-      // Fabric Library = the master fabric catalogue used across styles.
-      // fabric_manager is added inline (not via PD_ROLES) so the fabric desk
-      // sees the fabric library without gaining the other PD_ROLES nav links.
-      { to: '/fabric-library', icon: <Layers size={18} />, labelKey: 'admin.nav.fabricLibrary', roles: [...PD_ROLES, 'fabric_manager'] },
-      { to: '/fabric-orders', icon: <ShoppingCart size={18} />, labelKey: 'admin.nav.fabricOrders', roles: [...PD_ROLES, 'fabric_manager'] },
     ],
   },
   {
