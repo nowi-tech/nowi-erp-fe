@@ -288,7 +288,7 @@ function AccountMenu({ collapsed = false }: { collapsed?: boolean }) {
   return (
     <div
       ref={rootRef}
-      className="relative shrink-0 border-t border-[var(--color-border)] p-2"
+      className="relative shrink-0 border-t border-[var(--color-border)] p-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))]"
     >
       <button
         type="button"
