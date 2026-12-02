@@ -41,6 +41,7 @@ import {
 } from '@/api/styles';
 import { cn } from '@/lib/utils';
 import { POST_SAMPLING } from '@/lib/styleRef';
+import { FABRIC_OPTIONAL } from '@/lib/instance';
 
 import type {
   CategoryWithStyleCode,
@@ -768,7 +769,7 @@ const StyleIntakeForm = forwardRef<StyleIntakeFormHandle, StyleIntakeFormProps>(
     const brandOk = !isForBrand || form.brandId != null;
     const factoryOk = !isThirdParty || form.factoryId != null;
     // A new design that will be sampled names its fabric.
-    const fabricRequired = !isEdit && !isChinaImport && !skipsSampling;
+    const fabricRequired = !FABRIC_OPTIONAL && !isEdit && !isChinaImport && !skipsSampling;
     const fabricOk = !fabricRequired || form.fabricId != null;
     const isValid =
       nameOk &&

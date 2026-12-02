@@ -11,6 +11,9 @@ const hidden: string[] = (import.meta.env.VITE_HIDE_NAV ?? '')
 export const HIDDEN_SECTIONS = new Set(hidden.filter((h) => !h.startsWith('/')));
 export const HIDDEN_PATHS = new Set(hidden.filter((h) => h.startsWith('/')));
 
+/** A new design may be submitted without a fabric (set per deployment). */
+export const FABRIC_OPTIONAL = import.meta.env.VITE_FABRIC_OPTIONAL === 'true';
+
 export interface Instance {
   name: string;
   url: string;
