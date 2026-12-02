@@ -41,17 +41,17 @@ export default defineConfig(({ mode }) => {
       {
         name: 'instance-brand',
         transformIndexHtml: (html) => {
-          let out = html.replaceAll('NOWI', escHtml(appName));
+          let out = html.replaceAll('NOWI', () => escHtml(appName));
           if (brand) {
             out = out
               .replace('</head>', `${brandCss}</head>`)
               .replace(/<meta name="theme-color" content="[^"]*"/, `<meta name="theme-color" content="${brand}"`);
           }
-          if (logoUrl) return out.replace(/\/logo-(bg-removed|light)\.png/g, escHtml(logoUrl));
+          if (logoUrl) return out.replace(/\/logo-(bg-removed|light)\.png/g, () => escHtml(logoUrl));
           if (!textLogo) return out;
           return out
             .replace(/<link\s+rel="icon"[^>]*\/>/g, '')
-            .replace(/<img\s+src="\/logo-bg-removed\.png"[^>]*\/>/, `<span style="font-size: 28px; font-weight: 600; color: ${brand || '#14213d'}">${escHtml(appName)}</span>`);
+            .replace(/<img\s+src="\/logo-bg-removed\.png"[^>]*\/>/, () => `<span style="font-size: 28px; font-weight: 600; color: ${brand || '#14213d'}">${escHtml(appName)}</span>`);
         },
       },
       sentryVitePlugin({
