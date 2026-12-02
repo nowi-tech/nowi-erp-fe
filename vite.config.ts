@@ -5,6 +5,8 @@ import path from 'node:path';
 
 const sentryDsn = process.env.SENTRY_DSN || process.env.VITE_SENTRY_DSN || '';
 const release = process.env.VERCEL_GIT_COMMIT_SHA || process.env.VITE_APP_VERSION || '';
+const escHtml = (s: string) =>
+  s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
 export default defineConfig(({ mode }) => {
   // Per-deployment identity: each factory is its own Vercel project on this one codebase.
@@ -29,12 +31,12 @@ export default defineConfig(({ mode }) => {
       {
         name: 'instance-brand',
         transformIndexHtml: (html) => {
-          const out = html.replaceAll('NOWI', appName);
-          if (logoUrl) return out.replace(/\/logo-(bg-removed|light)\.png/g, logoUrl);
+          const out = html.replaceAll('NOWI', escHtml(appName));
+          if (logoUrl) return out.replace(/\/logo-(bg-removed|light)\.png/g, escHtml(logoUrl));
           if (!textLogo) return out;
           return out
             .replace(/<link\s+rel="icon"[^>]*\/>/g, '')
-            .replace(/<img\s+src="\/logo-bg-removed\.png"[^>]*\/>/, `<span style="font-size: 28px; font-weight: 600; color: #14213d">${appName}</span>`);
+            .replace(/<img\s+src="\/logo-bg-removed\.png"[^>]*\/>/, `<span style="font-size: 28px; font-weight: 600; color: #14213d">${escHtml(appName)}</span>`);
         },
       },
       sentryVitePlugin({
