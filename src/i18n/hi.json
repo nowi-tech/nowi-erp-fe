@@ -421,9 +421,6 @@
     "dispatches": {
       "title": "Dispatches",
       "empty": "कोई dispatch नहीं",
-      "totalCount": "{{start}}–{{end}} / {{total}}",
-      "prev": "Previous",
-      "next": "Next",
       "filters": {
         "status": "Status",
         "warehouse": "Warehouse",
@@ -503,9 +500,6 @@
       "exportXlsx": "Excel export",
       "loading": "Load हो रहा है…",
       "emptyResults": "कुछ नहीं मिला",
-      "totalCount": "{{start}}–{{end}} / {{total}}",
-      "prev": "Previous",
-      "next": "Next",
       "filters": {
         "vendor": "Vendor",
         "stage": "Stage",

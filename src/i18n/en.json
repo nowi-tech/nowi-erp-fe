@@ -1085,9 +1085,6 @@
     "dispatches": {
       "title": "Dispatches",
       "empty": "No dispatches found.",
-      "totalCount": "{{start}}–{{end}} of {{total}}",
-      "prev": "Previous",
-      "next": "Next",
       "filters": {
         "status": "Status",
         "warehouse": "Warehouse",
@@ -1183,9 +1180,6 @@
       "exportXlsx": "Export to Excel",
       "loading": "Loading…",
       "emptyResults": "No matching results.",
-      "totalCount": "{{start}}–{{end}} of {{total}}",
-      "prev": "Previous",
-      "next": "Next",
       "filters": {
         "vendor": "Vendor",
         "stage": "Stage",

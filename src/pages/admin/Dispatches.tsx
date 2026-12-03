@@ -1,10 +1,10 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Card, CardContent } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
+import { ScrollLoader } from '@/components/ui/scroll-loader';
 import CollapsibleFilters from '@/components/CollapsibleFilters';
-import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select } from '@/components/ui/select';
@@ -53,13 +53,11 @@ const STATUS_VALUES: DispatchStatus[] = [
 
 function paramsFromUrl(sp: URLSearchParams): ListDispatchesParams {
   const get = (k: string) => sp.get(k) ?? undefined;
-  const skip = Number(sp.get('skip') ?? 0) || 0;
   return {
     status: get('status'),
     destWarehouseId: get('destWarehouseId'),
     from: get('from'),
     to: get('to'),
-    skip,
     take: PAGE_SIZE,
   };
 }
@@ -108,6 +106,12 @@ export default function Dispatches() {
   const [warehouses, setWarehouses] = useState<FilterOption[]>([]);
   const [data, setData] = useState<ListDispatchesResponse | null>(null);
   const [loading, setLoading] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [moreFailed, setMoreFailed] = useState(false);
+  // A short or all-duplicate batch ends the list, so a grown `total` can't loop.
+  const [reachedEnd, setReachedEnd] = useState(false);
+  // Bumped by each fresh load; a scroll load answering after it is dropped.
+  const reqRef = useRef(0);
 
   const current = useMemo(() => paramsFromUrl(searchParams), [searchParams]);
 
@@ -119,10 +123,14 @@ export default function Dispatches() {
   useEffect(() => {
     if (subtab !== 'floor') return;
     let cancelled = false;
+    ++reqRef.current;
     setLoading(true);
+    setMoreFailed(false);
     listDispatches(current)
       .then((res) => {
-        if (!cancelled) setData(res);
+        if (cancelled) return;
+        setData(res);
+        setReachedEnd(res.rows.length < PAGE_SIZE);
       })
       .catch((err: unknown) => {
         if (cancelled) return;
@@ -147,27 +155,30 @@ export default function Dispatches() {
       const next = new URLSearchParams(searchParams);
       if (value && value.length > 0) next.set(key, value);
       else next.delete(key);
-      next.delete('skip');
       setSearchParams(next, { replace: false });
     },
     [searchParams, setSearchParams],
   );
 
-  const setSkip = useCallback(
-    (skip: number) => {
-      const next = new URLSearchParams(searchParams);
-      if (skip > 0) next.set('skip', String(skip));
-      else next.delete('skip');
-      setSearchParams(next, { replace: false });
-    },
-    [searchParams, setSearchParams],
-  );
 
-  const total = data?.page.total ?? 0;
-  const skip = current.skip ?? 0;
-  const take = current.take ?? PAGE_SIZE;
-  const start = total === 0 ? 0 : skip + 1;
-  const end = Math.min(skip + take, total);
+  const loadMore = () => {
+    if (!data) return;
+    const my = reqRef.current;
+    setLoadingMore(true);
+    setMoreFailed(false);
+    listDispatches({ ...current, skip: data.rows.length })
+      .then((res) => {
+        if (reqRef.current !== my) return;
+        const seen = new Set(data.rows.map((r) => r.id));
+        const fresh = res.rows.filter((r) => !seen.has(r.id));
+        setData((prev) => prev && { rows: [...prev.rows, ...fresh], page: res.page });
+        setReachedEnd(res.rows.length < PAGE_SIZE || fresh.length === 0);
+      })
+      .catch(() => {
+        if (reqRef.current === my) setMoreFailed(true);
+      })
+      .finally(() => setLoadingMore(false));
+  };
 
   return (
     <div className="space-y-4">
@@ -341,27 +352,12 @@ export default function Dispatches() {
             </table>
           </div>
 
-          <div className="flex items-center justify-between pt-3 text-sm">
-            <span className="text-[var(--color-muted-foreground)]">
-              {t('admin.dispatches.totalCount', { start, end, total })}
-            </span>
-            <div className="flex gap-2">
-              <Button
-                variant="outline"
-                disabled={loading || skip === 0}
-                onClick={() => setSkip(Math.max(0, skip - take))}
-              >
-                {t('admin.dispatches.prev')}
-              </Button>
-              <Button
-                variant="outline"
-                disabled={loading || end >= total}
-                onClick={() => setSkip(skip + take)}
-              >
-                {t('admin.dispatches.next')}
-              </Button>
-            </div>
-          </div>
+          <ScrollLoader
+            hasMore={!loading && !!data && !reachedEnd && data.rows.length < data.page.total}
+            loading={loadingMore}
+            failed={moreFailed}
+            onLoad={loadMore}
+          />
         </CardContent>
       </Card>
       </>

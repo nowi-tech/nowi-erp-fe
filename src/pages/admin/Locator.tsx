@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Card, CardContent } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
+import { ScrollLoader } from '@/components/ui/scroll-loader';
 import CollapsibleFilters from '@/components/CollapsibleFilters';
 import StageChips, { type StageChipKey } from '@/components/StageChips';
 import KpiTile from '@/components/KpiTile';
@@ -53,7 +54,6 @@ function tabFromParam(v: string | null): ProductionTab {
 
 function paramsFromUrl(sp: URLSearchParams): LocatorParams & { origin: OriginFilter } {
   const get = (k: string) => sp.get(k) ?? undefined;
-  const skip = Number(sp.get('skip') ?? 0) || 0;
   return {
     vendorId: get('vendorId'),
     stageId: get('stageId'),
@@ -62,7 +62,6 @@ function paramsFromUrl(sp: URLSearchParams): LocatorParams & { origin: OriginFil
     sku: get('sku'),
     from: get('from'),
     to: get('to'),
-    skip,
     take: PAGE_SIZE,
     origin: (get('origin') as OriginFilter | undefined) ?? 'ALL',
   };
@@ -144,8 +143,24 @@ function ProductionWip() {
     [searchParams, debouncedSku],
   );
 
+  const query = useMemo(() => {
+    const { origin: originFilter, ...rest } = current;
+    const merged: LocatorParams = { ...rest };
+    if (originFilter !== 'ALL') {
+      const v = vendors.find((vv) => vv.code === originFilter);
+      if (v) merged.originVendorId = v.id;
+    }
+    return merged;
+  }, [current, vendors]);
+
   const [data, setData] = useState<LocatorResponse | null>(null);
   const [loading, setLoading] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [moreFailed, setMoreFailed] = useState(false);
+  // A short or all-duplicate batch ends the list, so a grown `total` can't loop.
+  const [reachedEnd, setReachedEnd] = useState(false);
+  // Bumped by each fresh load; a scroll load answering after it is dropped.
+  const reqRef = useRef(0);
   const [exporting, setExporting] = useState(false);
   const [previewRow, setPreviewRow] = useState<LocatorRow | null>(null);
 
@@ -214,16 +229,14 @@ function ProductionWip() {
   // Fetch when URL params change.
   useEffect(() => {
     let cancelled = false;
+    ++reqRef.current;
     setLoading(true);
-    const { origin: originFilter, ...rest } = current;
-    const merged: LocatorParams = { ...rest };
-    if (originFilter !== 'ALL') {
-      const v = vendors.find((vv) => vv.code === originFilter);
-      if (v) merged.originVendorId = v.id;
-    }
-    getLocator(merged)
+    setMoreFailed(false);
+    getLocator(query)
       .then((res) => {
-        if (!cancelled) setData(res);
+        if (cancelled) return;
+        setData(res);
+        setReachedEnd(res.rows.length < PAGE_SIZE);
       })
       .catch((err: unknown) => {
         if (cancelled) return;
@@ -241,39 +254,23 @@ function ProductionWip() {
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [current, vendors]);
+  }, [query]);
 
   const updateParam = useCallback(
     (key: string, value: string | undefined) => {
       const next = new URLSearchParams(searchParams);
       if (value && value.length > 0) next.set(key, value);
       else next.delete(key);
-      next.delete('skip');
       setSearchParams(next, { replace: false });
     },
     [searchParams, setSearchParams],
   );
 
-  const setSkip = useCallback(
-    (skip: number) => {
-      const next = new URLSearchParams(searchParams);
-      if (skip > 0) next.set('skip', String(skip));
-      else next.delete('skip');
-      setSearchParams(next, { replace: false });
-    },
-    [searchParams, setSearchParams],
-  );
 
   const handleExport = async () => {
     setExporting(true);
     try {
-      const { origin: originFilter, ...rest } = current;
-      const merged: LocatorParams = { ...rest };
-      if (originFilter !== 'ALL') {
-        const v = vendors.find((vv) => vv.code === originFilter);
-        if (v) merged.originVendorId = v.id;
-      }
-      await downloadLocatorXlsx(merged);
+      await downloadLocatorXlsx(query);
     } catch (err) {
       if (err instanceof FeatureUnavailableError) {
         toast.show(t('common.featureUnavailable'), 'info');
@@ -285,11 +282,24 @@ function ProductionWip() {
     }
   };
 
-  const total = data?.page.total ?? 0;
-  const skip = current.skip ?? 0;
-  const take = current.take ?? PAGE_SIZE;
-  const start = total === 0 ? 0 : skip + 1;
-  const end = Math.min(skip + take, total);
+  const loadMore = () => {
+    if (!data) return;
+    const my = reqRef.current;
+    setLoadingMore(true);
+    setMoreFailed(false);
+    getLocator({ ...query, skip: data.rows.length })
+      .then((res) => {
+        if (reqRef.current !== my) return;
+        const seen = new Set(data.rows.map((r) => r.sku));
+        const fresh = res.rows.filter((r) => !seen.has(r.sku));
+        setData((prev) => prev && { rows: [...prev.rows, ...fresh], page: res.page });
+        setReachedEnd(res.rows.length < PAGE_SIZE || fresh.length === 0);
+      })
+      .catch(() => {
+        if (reqRef.current === my) setMoreFailed(true);
+      })
+      .finally(() => setLoadingMore(false));
+  };
 
   const sparkData = throughput?.trend.map((p) => p.finished) ?? [];
   // Rework is statistically meaningless below 10 finishing-forward units —
@@ -578,27 +588,12 @@ function ProductionWip() {
             </table>
           </div>
 
-          <div className="flex items-center justify-between pt-3 text-sm">
-            <span className="text-[var(--color-muted-foreground)]">
-              {t('admin.locator.totalCount', { start, end, total })}
-            </span>
-            <div className="flex gap-2">
-              <Button
-                variant="outline"
-                disabled={loading || skip === 0}
-                onClick={() => setSkip(Math.max(0, skip - take))}
-              >
-                {t('admin.locator.prev')}
-              </Button>
-              <Button
-                variant="outline"
-                disabled={loading || end >= total}
-                onClick={() => setSkip(skip + take)}
-              >
-                {t('admin.locator.next')}
-              </Button>
-            </div>
-          </div>
+          <ScrollLoader
+            hasMore={!loading && !!data && !reachedEnd && data.rows.length < data.page.total}
+            loading={loadingMore}
+            failed={moreFailed}
+            onLoad={loadMore}
+          />
         </CardContent>
       </Card>
 
