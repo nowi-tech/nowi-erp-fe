@@ -83,7 +83,9 @@ export default function NewPurchaseOrder() {
     }
   };
 
-  const lineReady = (l: Line) => l.description.trim() !== '' && Number(l.qty) > 0 && l.categoryId !== '';
+  // A Style ID may be a repeat, which needs no category; a new one is caught on save.
+  const lineReady = (l: Line) =>
+    l.description.trim() !== '' && Number(l.qty) > 0 && (l.categoryId !== '' || l.styleCode.trim() !== '');
   const ready = brandId != null && poNumber.trim() !== '' && lines.length > 0 && lines.every(lineReady);
 
   const save = async () => {
@@ -91,12 +93,15 @@ export default function NewPurchaseOrder() {
     setSaving(true);
     try {
       const resolved = await Promise.all(
-        lines.map(async (l) => {
+        lines.map(async (l, i) => {
           const code = l.styleCode.trim().toUpperCase();
-          const fresh = { categoryId: Number(l.categoryId), gender: l.gender, styleCode: code || undefined };
-          if (!code) return fresh;
-          const s = await getStyle(code).catch(() => null);
-          return s ? { styleId: s.id } : fresh;
+          // The lookup also accepts an internal number, so only an exact Style ID counts as a repeat.
+          const s = code ? await getStyle(code).catch(() => null) : null;
+          if (s && s.styleId?.toUpperCase() === code) return { styleId: s.id };
+          if (l.categoryId === '') {
+            throw new Error(t('po.categoryForNew', { defaultValue: 'Line {{n}}: pick a category for the new style.', n: i + 1 }));
+          }
+          return { categoryId: Number(l.categoryId), gender: l.gender, styleCode: code || undefined };
         }),
       );
       const po = await createPurchaseOrder({
