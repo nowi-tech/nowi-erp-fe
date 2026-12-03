@@ -174,7 +174,9 @@ export default function SampleApproveDialog({
   const costNum = cost.trim() ? Number(cost) : NaN;
   const costValid = Number.isFinite(costNum) && costNum > 0;
   const costInvalid = cost.trim() !== '' && !costValid;
-  const imageMissing = advancing && !(imageFinal === true || newImagePath);
+  // "Yes" counts only once the existing image has actually loaded.
+  const imageConfirmed = imageFinal === true && current != null;
+  const imageMissing = advancing && !(imageConfirmed || newImagePath);
   const usedNum = Number(fabricUsed);
   // A sample with a fabric must say what it used (0 is a valid answer).
   const fabricMissing =
@@ -187,7 +189,9 @@ export default function SampleApproveDialog({
     if (fabricError)
       return t('admin.styles.approval2.blockFabricError', { defaultValue: "Couldn't load the sample's fabric. Retry before signing off." });
     if (imageMissing)
-      return imageFinal === false
+      return imageFinal === true
+        ? t('admin.styles.approval2.blockImageLoading', { defaultValue: 'The final image is still loading — try again in a moment.' })
+        : imageFinal === false
         ? t('admin.styles.approval2.blockNewImage', { defaultValue: 'Final image not selected — upload the final image or choose "Yes".' })
         : t('admin.styles.approval2.blockImage', { defaultValue: 'Final image not selected.' });
     if (fabric != null && (fabricUsed.trim() === '' || !(usedNum >= 0)))
@@ -224,7 +228,7 @@ export default function SampleApproveDialog({
                 sampleApproval: verdict,
                 note: note.trim() || undefined,
                 costPrice: costValid ? costNum : undefined,
-                ...(advancing && imageFinal === true ? { imageConfirmed: true } : {}),
+                ...(advancing && imageConfirmed ? { imageConfirmed: true } : {}),
                 ...(advancing && imageFinal === false && newImagePath ? { newImagePath } : {}),
                 ...(fabric && usedNum > 0 && fabricColourId != null
                   ? { fabricUsed: usedNum, fabricColourId }
