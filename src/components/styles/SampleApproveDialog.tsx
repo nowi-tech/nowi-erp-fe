@@ -129,7 +129,9 @@ export default function SampleApproveDialog({
     let live = true;
     if (!open || !image) setCurrent(null);
     else if (ABSOLUTE.test(image)) setCurrent(image);
-    else
+    else {
+      // Clear the previous style's image so it can't be confirmed while this one loads.
+      setCurrent(null);
       void getReadUrls([image])
         .then((m) => {
           if (!live) return;
@@ -141,6 +143,7 @@ export default function SampleApproveDialog({
           setCurrent(null);
           setImageFinal(false);
         });
+    }
     return () => {
       live = false;
     };
