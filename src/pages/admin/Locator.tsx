@@ -586,14 +586,14 @@ function ProductionWip() {
                   ))}
               </tbody>
             </table>
+            <ScrollLoader
+              inBox
+              hasMore={!loading && !!data && !reachedEnd && data.rows.length < data.page.total}
+              loading={loadingMore}
+              failed={moreFailed}
+              onLoad={loadMore}
+            />
           </div>
-
-          <ScrollLoader
-            hasMore={!loading && !!data && !reachedEnd && data.rows.length < data.page.total}
-            loading={loadingMore}
-            failed={moreFailed}
-            onLoad={loadMore}
-          />
         </CardContent>
       </Card>
 

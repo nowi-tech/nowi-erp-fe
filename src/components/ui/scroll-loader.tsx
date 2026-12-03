@@ -7,11 +7,14 @@ export function ScrollLoader({
   hasMore,
   loading,
   failed = false,
+  inBox = false,
   onLoad,
 }: {
   hasMore: boolean;
   loading: boolean;
   failed?: boolean;
+  /** The list scrolls inside its parent box, not the page. */
+  inBox?: boolean;
   onLoad: () => void;
 }) {
   const { t } = useTranslation();
@@ -30,11 +33,11 @@ export function ScrollLoader({
         io.disconnect();
         load.current();
       },
-      { rootMargin: '400px' },
+      { root: inBox ? node.parentElement : null, rootMargin: inBox ? '100px' : '400px' },
     );
     io.observe(node);
     return () => io.disconnect();
-  }, [node, armed]);
+  }, [node, armed, inBox]);
 
   return (
     <div ref={setNode} className="flex items-center justify-center gap-3 px-4 py-2 text-[12px] text-[var(--color-muted-foreground)] empty:h-px empty:p-0">
