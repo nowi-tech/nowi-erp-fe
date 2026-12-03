@@ -20,7 +20,7 @@ const GENDERS = ['women', 'men', 'girls', 'boys', 'unisex'] as const;
 interface Line {
   description: string;
   qty: string;
-  /** Existing Style # for a repeat order; blank = a new style. */
+  /** The brand's style ID: an existing one is a repeat, a new one names the new style, blank = we generate. */
   styleCode: string;
   categoryId: number | '';
   gender: string;
@@ -83,8 +83,7 @@ export default function NewPurchaseOrder() {
     }
   };
 
-  const lineReady = (l: Line) =>
-    l.description.trim() !== '' && Number(l.qty) > 0 && (l.styleCode.trim() !== '' || l.categoryId !== '');
+  const lineReady = (l: Line) => l.description.trim() !== '' && Number(l.qty) > 0 && l.categoryId !== '';
   const ready = brandId != null && poNumber.trim() !== '' && lines.length > 0 && lines.every(lineReady);
 
   const save = async () => {
@@ -94,10 +93,10 @@ export default function NewPurchaseOrder() {
       const resolved = await Promise.all(
         lines.map(async (l) => {
           const code = l.styleCode.trim().toUpperCase();
-          if (!code) return { categoryId: Number(l.categoryId), gender: l.gender };
+          const fresh = { categoryId: Number(l.categoryId), gender: l.gender, styleCode: code || undefined };
+          if (!code) return fresh;
           const s = await getStyle(code).catch(() => null);
-          if (!s) throw new Error(t('po.styleNotFound', { defaultValue: 'Style {{code}} not found.', code }));
-          return { styleId: s.id };
+          return s ? { styleId: s.id } : fresh;
         }),
       );
       const po = await createPurchaseOrder({
@@ -194,13 +193,12 @@ export default function NewPurchaseOrder() {
               <th className={head}>{t('po.qty', { defaultValue: 'Qty' })} *</th>
               <th className={head}>{t('po.category', { defaultValue: 'Category' })} *</th>
               <th className={head}>{t('po.gender', { defaultValue: 'Gender' })}</th>
-              <th className={head}>{t('po.repeatStyle', { defaultValue: 'Existing Style #' })}</th>
+              <th className={head}>{t('po.styleId', { defaultValue: 'Style ID' })}</th>
               <th className={`${head} pr-3`} />
             </tr>
           </thead>
           <tbody>
             {lines.map((l, i) => {
-              const repeat = l.styleCode.trim() !== '';
               return (
                 <tr key={i} className="border-t border-[var(--color-border)]">
                   <td className={`${cell} pl-3 pt-3.5 tabular-nums text-[var(--color-muted-foreground)]`}>{i + 1}</td>
@@ -213,7 +211,6 @@ export default function NewPurchaseOrder() {
                   <td className={`${cell} w-44`}>
                     <Select
                       className={small}
-                      disabled={repeat}
                       value={l.categoryId}
                       onChange={(e) => setLine(i, { categoryId: e.target.value ? Number(e.target.value) : '' })}
                     >
@@ -224,7 +221,7 @@ export default function NewPurchaseOrder() {
                     </Select>
                   </td>
                   <td className={`${cell} w-28`}>
-                    <Select className={small} disabled={repeat} value={l.gender} onChange={(e) => setLine(i, { gender: e.target.value })}>
+                    <Select className={small} value={l.gender} onChange={(e) => setLine(i, { gender: e.target.value })}>
                       {GENDERS.map((g) => (
                         <option key={g} value={g}>
                           {t(`po.genders.${g}`, { defaultValue: g.charAt(0).toUpperCase() + g.slice(1) })}

@@ -50,6 +50,7 @@ export interface PurchaseOrderInput {
     styleId?: number;
     categoryId?: number;
     gender?: string;
+    styleCode?: string;
   }[];
 }
 
