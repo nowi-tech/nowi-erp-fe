@@ -106,7 +106,8 @@ export default function Alteration() {
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
   const [moreFailed, setMoreFailed] = useState(false);
-  // A short or all-duplicate page ends the list, so a grown `total` can't loop.
+  // Rows the server has sent: the next batch starts here, duplicates or not.
+  const [offset, setOffset] = useState(0);
   const [reachedEnd, setReachedEnd] = useState(false);
   const reqRef = useRef(0);
 
@@ -131,12 +132,16 @@ export default function Alteration() {
       .then((r) => {
         if (reqRef.current !== my) return;
         setRows(r.rows);
+        setOffset(r.rows.length);
         setReachedEnd(r.rows.length < PAGE_SIZE);
         setTotal(r.total);
         setCounts(r.counts);
       })
       .catch(() => {
         if (reqRef.current === my) {
+          // Old rows would make the next scroll fetch the new query at the old offset.
+          setRows([]);
+          setTotal(0);
           toast.show(t('admin.alteration.loadFailed', { defaultValue: "Couldn't load returns." }), 'error');
         }
       })
@@ -151,14 +156,15 @@ export default function Alteration() {
     const my = reqRef.current;
     setLoadingMore(true);
     setMoreFailed(false);
-    fetchPage(rows.length)
+    fetchPage(offset)
       .then((r) => {
         if (reqRef.current !== my) return;
         // An entry added meanwhile shifts the offset by one; skip what is already shown.
         const seen = new Set(rows.map((x) => x.id));
         const fresh = r.rows.filter((x) => !seen.has(x.id));
         setRows((prev) => [...prev, ...fresh]);
-        setReachedEnd(r.rows.length < PAGE_SIZE || fresh.length === 0);
+        setOffset((n) => n + r.rows.length);
+        setReachedEnd(r.rows.length < PAGE_SIZE);
         setTotal(r.total);
         setCounts(r.counts);
       })
@@ -228,6 +234,7 @@ export default function Alteration() {
       }
       setRows((prev) => prev.filter((r) => r.id !== after.id));
       setTotal((n) => n - 1);
+      setOffset((n) => n - 1);
       setCounts((c) => ({ ...c, [from]: (c[from] ?? 0) - 1, [to]: (c[to] ?? 0) + 1 }));
     })
       .catch((e) => fail(e, t('admin.alteration.actionFailed', { defaultValue: "Couldn't update it." })))
@@ -486,7 +493,7 @@ export default function Alteration() {
 
       {/* Off mid-reload: the old row count would be the wrong offset for the new query. */}
       <ScrollLoader
-        hasMore={!loading && !reachedEnd && rows.length < total}
+        hasMore={!loading && !reachedEnd && offset < total}
         loading={loadingMore}
         failed={moreFailed}
         onLoad={loadMore}

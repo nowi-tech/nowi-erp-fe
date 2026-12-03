@@ -478,7 +478,8 @@ export default function StylesInFlightTable({
   const [total, setTotal] = useState(0);
   const [loadingMore, setLoadingMore] = useState(false);
   const [moreFailed, setMoreFailed] = useState(false);
-  // A short or all-duplicate batch ends the list, so a grown `total` can't loop.
+  // Rows the server has sent: the next batch starts here, duplicates or not.
+  const [offset, setOffset] = useState(0);
   const [reachedEnd, setReachedEnd] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
 
@@ -541,6 +542,7 @@ export default function StylesInFlightTable({
           got.push(...res.rows.filter((r) => !seen.has(r.id)));
         } while (res.rows.length === take && skip < count);
         setRows(got);
+        setOffset(skip);
         setReachedEnd(res.rows.length < take);
         setTotal(res.page.total);
         setTabCounts(res.tabCounts);
@@ -568,14 +570,15 @@ export default function StylesInFlightTable({
     const my = reqRef.current;
     setLoadingMore(true);
     setMoreFailed(false);
-    fetchRows(rows.length, PAGE_SIZE)
+    fetchRows(offset, PAGE_SIZE)
       .then((res) => {
         if (reqRef.current !== my) return;
         // A row that changed bucket meanwhile shifts the offset; skip ones already shown.
         const seen = new Set(rows.map((r) => r.id));
         const fresh = res.rows.filter((r) => !seen.has(r.id));
         setRows((prev) => [...prev, ...fresh]);
-        setReachedEnd(res.rows.length < PAGE_SIZE || fresh.length === 0);
+        setOffset((n) => n + res.rows.length);
+        setReachedEnd(res.rows.length < PAGE_SIZE);
         setTotal(res.page.total);
         setTabCounts(res.tabCounts);
       })
@@ -595,7 +598,7 @@ export default function StylesInFlightTable({
 
   // Refetch the table AND let the Home refresh its cards.
   const afterAction = () => {
-    void load(Math.max(rows.length, PAGE_SIZE), true);
+    void load(Math.max(offset, PAGE_SIZE), true);
     onActionDone?.();
   };
 
@@ -1495,7 +1498,7 @@ export default function StylesInFlightTable({
         />
 
         <ScrollLoader
-          hasMore={!loading && !refreshing && !error && !reachedEnd && rows.length < total}
+          hasMore={!loading && !refreshing && !error && !reachedEnd && offset < total}
           loading={loadingMore}
           failed={moreFailed}
           onLoad={loadMore}

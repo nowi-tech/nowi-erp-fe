@@ -28,7 +28,8 @@ export default function PurchaseOrders() {
   const query = useDebounced(search, 300);
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
-  // A short or all-duplicate batch ends the list, so a grown `total` can't loop.
+  // Rows the server has sent: the next batch starts here, duplicates or not.
+  const [offset, setOffset] = useState(0);
   const [reachedEnd, setReachedEnd] = useState(false);
   // Only the latest fresh load may update the list; an older search answering late is dropped.
   const latest = useRef(0);
@@ -43,6 +44,7 @@ export default function PurchaseOrders() {
         if (req !== latest.current) return;
         setRows(r.rows);
         setTotal(r.total);
+        setOffset(r.rows.length);
         setReachedEnd(r.rows.length < PAGE);
       })
       .catch(() => req === latest.current && setFailed(true))
@@ -55,7 +57,7 @@ export default function PurchaseOrders() {
     const req = latest.current;
     setLoading(true);
     setFailed(false);
-    listPurchaseOrders({ search: query || undefined, skip: rows.length, take: PAGE })
+    listPurchaseOrders({ search: query || undefined, skip: offset, take: PAGE })
       .then((r) => {
         if (req !== latest.current) return;
         // A PO created meanwhile shifts the offset; skip ones already shown.
@@ -63,7 +65,8 @@ export default function PurchaseOrders() {
         const fresh = r.rows.filter((p) => !seen.has(p.id));
         setRows((prev) => [...prev, ...fresh]);
         setTotal(r.total);
-        setReachedEnd(r.rows.length < PAGE || fresh.length === 0);
+        setOffset((n) => n + r.rows.length);
+        setReachedEnd(r.rows.length < PAGE);
       })
       .catch(() => req === latest.current && setFailed(true))
       .finally(() => req === latest.current && setLoading(false));
@@ -149,7 +152,7 @@ export default function PurchaseOrders() {
           </div>
         )}
         <ScrollLoader
-          hasMore={rows.length > 0 && !reachedEnd && rows.length < total}
+          hasMore={rows.length > 0 && !reachedEnd && offset < total}
           loading={loading}
           failed={failed}
           onLoad={loadMore}

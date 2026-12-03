@@ -157,7 +157,8 @@ function ProductionWip() {
   const [loading, setLoading] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
   const [moreFailed, setMoreFailed] = useState(false);
-  // A short or all-duplicate batch ends the list, so a grown `total` can't loop.
+  // Rows the server has sent: the next batch starts here, duplicates or not.
+  const [offset, setOffset] = useState(0);
   const [reachedEnd, setReachedEnd] = useState(false);
   // Bumped by each fresh load; a scroll load answering after it is dropped.
   const reqRef = useRef(0);
@@ -236,6 +237,7 @@ function ProductionWip() {
       .then((res) => {
         if (cancelled) return;
         setData(res);
+        setOffset(res.rows.length);
         setReachedEnd(res.rows.length < PAGE_SIZE);
       })
       .catch((err: unknown) => {
@@ -287,13 +289,14 @@ function ProductionWip() {
     const my = reqRef.current;
     setLoadingMore(true);
     setMoreFailed(false);
-    getLocator({ ...query, skip: data.rows.length })
+    getLocator({ ...query, skip: offset })
       .then((res) => {
         if (reqRef.current !== my) return;
         const seen = new Set(data.rows.map((r) => r.sku));
         const fresh = res.rows.filter((r) => !seen.has(r.sku));
         setData((prev) => prev && { rows: [...prev.rows, ...fresh], page: res.page });
-        setReachedEnd(res.rows.length < PAGE_SIZE || fresh.length === 0);
+        setOffset((n) => n + res.rows.length);
+        setReachedEnd(res.rows.length < PAGE_SIZE);
       })
       .catch(() => {
         if (reqRef.current === my) setMoreFailed(true);
@@ -588,7 +591,7 @@ function ProductionWip() {
             </table>
             <ScrollLoader
               inBox
-              hasMore={!loading && !!data && !reachedEnd && data.rows.length < data.page.total}
+              hasMore={!loading && !!data && !reachedEnd && offset < data.page.total}
               loading={loadingMore}
               failed={moreFailed}
               onLoad={loadMore}
