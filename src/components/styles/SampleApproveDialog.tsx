@@ -118,7 +118,7 @@ export default function SampleApproveDialog({
       setVerdict('approved_for_production');
       setNote('');
       setCost(costPrice != null ? String(costPrice) : '');
-      setImageFinal(image ? null : false);
+      setImageFinal(image ? true : false);
       setNewImagePath('');
       setNewPreview('');
     }
@@ -169,17 +169,35 @@ export default function SampleApproveDialog({
       });
   };
 
-  // Only the advancing verdict actually approves the sample — cost is required
-  // then (an approved sample must carry its cost). Rework verdicts may omit it.
+  // Cost price is optional for every verdict; sent only when a valid value is entered.
   const advancing = verdict === 'approved_for_production';
   const costNum = cost.trim() ? Number(cost) : NaN;
   const costValid = Number.isFinite(costNum) && costNum > 0;
-  const costMissing = advancing && !costValid;
+  const costInvalid = cost.trim() !== '' && !costValid;
   const imageMissing = advancing && !(imageFinal === true || newImagePath);
   const usedNum = Number(fabricUsed);
   // A sample with a fabric must say what it used (0 is a valid answer).
   const fabricMissing =
     fabric != null && (fabricUsed.trim() === '' || !(usedNum >= 0) || (usedNum > 0 && fabricColourId == null));
+
+  // Why sign-off can't go through yet — shown as a popup instead of a silently disabled button.
+  const blockReason = (): string | null => {
+    if (fabricLoading)
+      return t('admin.styles.approval2.blockFabricLoading', { defaultValue: "Still loading the sample's fabric — try again in a moment." });
+    if (fabricError)
+      return t('admin.styles.approval2.blockFabricError', { defaultValue: "Couldn't load the sample's fabric. Retry before signing off." });
+    if (imageMissing)
+      return imageFinal === false
+        ? t('admin.styles.approval2.blockNewImage', { defaultValue: 'Final image not selected — upload the final image or choose "Yes".' })
+        : t('admin.styles.approval2.blockImage', { defaultValue: 'Final image not selected.' });
+    if (fabric != null && (fabricUsed.trim() === '' || !(usedNum >= 0)))
+      return t('admin.styles.approval2.blockFabricUsed', { defaultValue: 'Enter the fabric this sample used (in metres, 0 if none).' });
+    if (fabricMissing)
+      return t('admin.styles.approval2.blockFabricColour', { defaultValue: 'Choose the fabric colour this sample used.' });
+    if (costInvalid)
+      return t('admin.styles.approval2.blockCost', { defaultValue: 'Cost price must be a number greater than 0, or left empty.' });
+    return null;
+  };
 
   return (
     <Dialog
@@ -195,8 +213,13 @@ export default function SampleApproveDialog({
           </Button>
           <Button
             size="sm"
-            disabled={busy || uploading || costMissing || imageMissing || fabricMissing || fabricLoading || fabricError}
-            onClick={() =>
+            disabled={busy || uploading}
+            onClick={() => {
+              const reason = blockReason();
+              if (reason) {
+                toast.show(reason, 'error');
+                return;
+              }
               onConfirm({
                 sampleApproval: verdict,
                 note: note.trim() || undefined,
@@ -206,8 +229,8 @@ export default function SampleApproveDialog({
                 ...(fabric && usedNum > 0 && fabricColourId != null
                   ? { fabricUsed: usedNum, fabricColourId }
                   : {}),
-              })
-            }
+              });
+            }}
           >
             <CheckCircle2 size={14} />
             <span className="ml-1">
@@ -348,14 +371,12 @@ export default function SampleApproveDialog({
             </div>
           </div>
         )}
-        {/* Cost price — required to approve (the advancing verdict). For a
-            rework verdict it's optional context. */}
+        {/* Cost price — optional for every verdict. */}
         <div>
           <label className="block text-xs text-[var(--color-muted-foreground)] mb-1">
             {t('admin.styles.approval2.costPrice', {
               defaultValue: 'Cost price (₹)',
             })}
-            {advancing && <span className="text-[var(--color-destructive)]"> *</span>}
           </label>
           <div className="relative">
             <span className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-sm text-[var(--color-muted-foreground)]">
@@ -372,13 +393,13 @@ export default function SampleApproveDialog({
               })}
               value={cost}
               onChange={(e) => setCost(e.target.value)}
-              aria-invalid={costMissing}
+              aria-invalid={costInvalid}
             />
           </div>
-          {costMissing && (
+          {costInvalid && (
             <p className="mt-1 text-xs text-[var(--color-destructive)]">
-              {t('admin.styles.approval2.costRequired', {
-                defaultValue: 'A cost price is required to approve the sample.',
+              {t('admin.styles.approval2.costInvalid', {
+                defaultValue: 'Enter a cost greater than 0, or leave it empty.',
               })}
             </p>
           )}
