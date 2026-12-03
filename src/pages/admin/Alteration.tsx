@@ -28,6 +28,7 @@ import { useAuth } from '@/context/auth';
 import { useAlterationLabels } from '@/lib/alteration';
 import { hasAnyRole, ALTERATION_WRITE_ROLES } from '@/lib/userRoles';
 import { apiErrorMessage } from '@/api/apiClient';
+import { ScrollLoader } from '@/components/ui/scroll-loader';
 import type { CreateBatchBody } from '@/api/production';
 import {
   ALTERATION_CHANNELS,
@@ -104,6 +105,9 @@ export default function Alteration() {
   const [counts, setCounts] = useState<Partial<Record<AlterationStatus, number>>>({});
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
+  const [moreFailed, setMoreFailed] = useState(false);
+  // A short or all-duplicate page ends the list, so a grown `total` can't loop.
+  const [reachedEnd, setReachedEnd] = useState(false);
   const reqRef = useRef(0);
 
   const fetchPage = useCallback(
@@ -122,10 +126,12 @@ export default function Alteration() {
   const load = useCallback(() => {
     const my = ++reqRef.current;
     setLoading(true);
+    setMoreFailed(false);
     fetchPage(0)
       .then((r) => {
         if (reqRef.current !== my) return;
         setRows(r.rows);
+        setReachedEnd(r.rows.length < PAGE_SIZE);
         setTotal(r.total);
         setCounts(r.counts);
       })
@@ -144,18 +150,21 @@ export default function Alteration() {
   const loadMore = () => {
     const my = reqRef.current;
     setLoadingMore(true);
+    setMoreFailed(false);
     fetchPage(rows.length)
       .then((r) => {
         if (reqRef.current !== my) return;
         // An entry added meanwhile shifts the offset by one; skip what is already shown.
-        setRows((prev) => {
-          const seen = new Set(prev.map((x) => x.id));
-          return [...prev, ...r.rows.filter((x) => !seen.has(x.id))];
-        });
+        const seen = new Set(rows.map((x) => x.id));
+        const fresh = r.rows.filter((x) => !seen.has(x.id));
+        setRows((prev) => [...prev, ...fresh]);
+        setReachedEnd(r.rows.length < PAGE_SIZE || fresh.length === 0);
         setTotal(r.total);
         setCounts(r.counts);
       })
-      .catch(() => undefined)
+      .catch(() => {
+        if (reqRef.current === my) setMoreFailed(true);
+      })
       .finally(() => setLoadingMore(false));
   };
 
@@ -475,14 +484,13 @@ export default function Alteration() {
         renderActions={canWrite && tab !== 'cancelled' ? actions : undefined}
       />
 
-      {/* Hidden mid-reload: the old row count would be the wrong offset for the new query. */}
-      {!loading && rows.length < total && (
-        <div className="flex justify-center">
-          <Button variant="outline" size="sm" disabled={loadingMore} onClick={loadMore}>
-            {t('common.loadMore', { defaultValue: 'Load more' })}
-          </Button>
-        </div>
-      )}
+      {/* Off mid-reload: the old row count would be the wrong offset for the new query. */}
+      <ScrollLoader
+        hasMore={!loading && !reachedEnd && rows.length < total}
+        loading={loadingMore}
+        failed={moreFailed}
+        onLoad={loadMore}
+      />
 
       <StartProductionIntakeDialog
         purpose="alteration"

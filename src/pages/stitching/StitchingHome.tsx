@@ -5,6 +5,7 @@ import { ChevronRight } from 'lucide-react';
 import FloorShell from '@/components/layout/FloorShell';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
+import { ScrollLoader } from '@/components/ui/scroll-loader';
 import { useAuth } from '@/context/auth';
 import { listLots } from '@/api/lots';
 import { listReceipts, type ReceiptRow } from '@/api/receipts';
@@ -147,6 +148,7 @@ export default function StitchingHome() {
   // pagination for the other.
   const [history, setHistory] = useState<HistoryItem[]>([]);
   const [historyLoading, setHistoryLoading] = useState(false);
+  const [historyFailed, setHistoryFailed] = useState(false);
   const [receiptSkip, setReceiptSkip] = useState(0);
   const [scrapSkip, setScrapSkip] = useState(0);
   const [hasMoreReceipts, setHasMoreReceipts] = useState(true);
@@ -155,6 +157,7 @@ export default function StitchingHome() {
   const loadHistory = useCallback(
     async (reset: boolean) => {
       setHistoryLoading(true);
+      setHistoryFailed(false);
       try {
         const nextReceiptSkip = reset ? 0 : receiptSkip;
         const nextScrapSkip = reset ? 0 : scrapSkip;
@@ -196,6 +199,7 @@ export default function StitchingHome() {
         if (fetchScraps) setHasMoreScraps(scraps.length === PAGE_SIZE);
       } catch {
         if (reset) setHistory([]);
+        else setHistoryFailed(true);
       } finally {
         setHistoryLoading(false);
       }
@@ -314,6 +318,7 @@ export default function StitchingHome() {
           rows={history}
           loading={historyLoading}
           hasMore={hasMoreReceipts || hasMoreScraps}
+          failed={historyFailed}
           onLoadMore={() => loadHistory(false)}
         />
       )}
@@ -531,11 +536,13 @@ function HistoryTab({
   rows,
   loading,
   hasMore,
+  failed,
   onLoadMore,
 }: {
   rows: HistoryItem[];
   loading: boolean;
   hasMore: boolean;
+  failed: boolean;
   onLoadMore: () => void;
 }) {
   const { t } = useTranslation();
@@ -636,22 +643,17 @@ function HistoryTab({
           );
         })}
       </ul>
-      {loading && (
+      {loading && rows.length === 0 && (
         <div className="rounded-[14px] bg-[var(--color-surface)] px-4 py-3 text-xs text-[var(--color-muted-foreground)]">
           {t('common.loading')}
         </div>
       )}
-      {hasMore && !loading && (
-        <div className="px-1 py-2">
-          <button
-            type="button"
-            onClick={onLoadMore}
-            className="text-[13px] font-semibold text-[var(--color-primary)] hover:underline"
-          >
-            {t('common.more', { defaultValue: 'More' })}
-          </button>
-        </div>
-      )}
+      <ScrollLoader
+        hasMore={hasMore && rows.length > 0}
+        loading={loading}
+        failed={failed}
+        onLoad={onLoadMore}
+      />
     </div>
   );
 }

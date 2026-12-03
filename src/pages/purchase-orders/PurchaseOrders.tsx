@@ -6,7 +6,9 @@ import { Button } from '@/components/ui/button';
 import { SearchInput } from '@/components/ui/search-input';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
+import { ScrollLoader } from '@/components/ui/scroll-loader';
 import { useAuth } from '@/context/auth';
+import { useDebounced } from '@/lib/useDebounced';
 import { hasAnyRole, PO_WRITE_ROLES } from '@/lib/userRoles';
 import { fullDayLabel } from '@/lib/date';
 import { listPurchaseOrders, type PurchaseOrder } from '@/api/purchaseOrders';
@@ -23,32 +25,49 @@ export default function PurchaseOrders() {
   const [rows, setRows] = useState<PurchaseOrder[]>([]);
   const [total, setTotal] = useState(0);
   const [search, setSearch] = useState('');
+  const query = useDebounced(search, 300);
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
-  // Only the latest request may update the list; an older search answering late is dropped.
+  // A short or all-duplicate batch ends the list, so a grown `total` can't loop.
+  const [reachedEnd, setReachedEnd] = useState(false);
+  // Only the latest fresh load may update the list; an older search answering late is dropped.
   const latest = useRef(0);
 
-  const load = useCallback(
-    (skip: number) => {
-      const req = ++latest.current;
-      setLoading(true);
-      setFailed(false);
-      listPurchaseOrders({ search: search || undefined, skip, take: PAGE })
-        .then((r) => {
-          if (req !== latest.current) return;
-          setRows((prev) => (skip === 0 ? r.rows : [...prev, ...r.rows]));
-          setTotal(r.total);
-        })
-        .catch(() => req === latest.current && setFailed(true))
-        .finally(() => req === latest.current && setLoading(false));
-    },
-    [search],
-  );
+  const load = useCallback(() => {
+    const req = ++latest.current;
+    setLoading(true);
+    setFailed(false);
+    setRows([]);
+    listPurchaseOrders({ search: query || undefined, skip: 0, take: PAGE })
+      .then((r) => {
+        if (req !== latest.current) return;
+        setRows(r.rows);
+        setTotal(r.total);
+        setReachedEnd(r.rows.length < PAGE);
+      })
+      .catch(() => req === latest.current && setFailed(true))
+      .finally(() => req === latest.current && setLoading(false));
+  }, [query]);
 
-  useEffect(() => {
-    const id = setTimeout(() => load(0), 300);
-    return () => clearTimeout(id);
-  }, [load]);
+  useEffect(load, [load]);
+
+  const loadMore = () => {
+    const req = latest.current;
+    setLoading(true);
+    setFailed(false);
+    listPurchaseOrders({ search: query || undefined, skip: rows.length, take: PAGE })
+      .then((r) => {
+        if (req !== latest.current) return;
+        // A PO created meanwhile shifts the offset; skip ones already shown.
+        const seen = new Set(rows.map((p) => p.id));
+        const fresh = r.rows.filter((p) => !seen.has(p.id));
+        setRows((prev) => [...prev, ...fresh]);
+        setTotal(r.total);
+        setReachedEnd(r.rows.length < PAGE || fresh.length === 0);
+      })
+      .catch(() => req === latest.current && setFailed(true))
+      .finally(() => req === latest.current && setLoading(false));
+  };
 
   return (
     <div className="space-y-5">
@@ -106,7 +125,8 @@ export default function PurchaseOrders() {
               </tr>
             ))}
             {loading &&
-              Array.from({ length: rows.length ? 1 : 4 }).map((_, i) => (
+              rows.length === 0 &&
+              Array.from({ length: 4 }).map((_, i) => (
                 <tr key={`sk${i}`} className="border-t border-[var(--color-border)]">
                   <td colSpan={6} className="px-3 py-3">
                     <Skeleton className="h-4 w-full" />
@@ -115,10 +135,10 @@ export default function PurchaseOrders() {
               ))}
           </tbody>
         </table>
-        {!loading && failed && (
+        {!loading && failed && rows.length === 0 && (
           <div className="flex items-center gap-3 px-4 py-3 text-[13px] text-[var(--color-destructive)]">
             {t('po.loadFailed', { defaultValue: "Couldn't load purchase orders." })}
-            <Button size="xs" variant="outline" onClick={() => load(0)}>
+            <Button size="xs" variant="outline" onClick={load}>
               {t('common.retry', { defaultValue: 'Retry' })}
             </Button>
           </div>
@@ -128,12 +148,13 @@ export default function PurchaseOrders() {
             {t('po.empty', { defaultValue: 'No purchase orders yet.' })}
           </div>
         )}
+        <ScrollLoader
+          hasMore={rows.length > 0 && !reachedEnd && rows.length < total}
+          loading={loading}
+          failed={failed}
+          onLoad={loadMore}
+        />
       </section>
-      {!loading && rows.length < total && (
-        <Button size="sm" variant="outline" onClick={() => load(rows.length)}>
-          {t('common.loadMore', { defaultValue: 'Load more' })}
-        </Button>
-      )}
     </div>
   );
 }
