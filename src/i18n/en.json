@@ -22,6 +22,7 @@
     "no": "No",
     "error": "Something went wrong",
     "retry": "Retry",
+    "loadMoreFailed": "Couldn't load more.",
     "close": "Close",
     "details": "Details",
     "open": "Open",
@@ -1495,9 +1496,6 @@
       },
       "editCost": "Edit cost price",
       "addCost": "Add",
-      "showing": "Showing {{from}}–{{to}} of {{total}}",
-      "prevPage": "Previous page",
-      "nextPage": "Next page",
       "actions": {
         "park": "Hold",
         "approveSample": "Approve sample",

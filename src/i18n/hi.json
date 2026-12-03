@@ -22,6 +22,7 @@
     "no": "नहीं",
     "error": "कुछ गड़बड़ हो गई",
     "retry": "फिर से करें",
+    "loadMoreFailed": "और लोड नहीं हो सका।",
     "close": "बंद करें",
     "details": "Details",
     "open": "खोलें",

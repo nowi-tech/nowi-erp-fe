@@ -9,13 +9,8 @@ import {
 import { createPortal } from 'react-dom';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import {
-  ChevronLeft,
-  ChevronRight,
-  ExternalLink,
-  ImageOff,
-  Pencil,
-} from 'lucide-react';
+import { ExternalLink, ImageOff, Pencil } from 'lucide-react';
+import { ScrollLoader } from '@/components/ui/scroll-loader';
 import { Badge } from '@/components/ui/badge';
 import { cn, isHttpUrl } from '@/lib/utils';
 import { SearchInput } from '@/components/ui/search-input';
@@ -129,9 +124,9 @@ const STATUS_OPTIONS_BY_TAB: Partial<
   my_work: ['in_sampling', 'ready_to_publish', 'listings_pending'],
 };
 
-// Rows per page in the in-flight feed. 50 keeps the smaller tabs on a single
-// page while still paginating the larger "All" list (BE caps `take` at 200).
+// Rows fetched per scroll step. The BE caps `take` at 200.
 const PAGE_SIZE = 50;
+const MAX_TAKE = 200;
 
 // Roles allowed to inline-edit the sampling Stage. NOT STYLE_EDIT_ROLES:
 // `cataloguer` was widened into that set to edit a design's SPECS, but moving a
@@ -479,10 +474,13 @@ export default function StylesInFlightTable({
   const reqRef = useRef(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
-  // Pagination — page through the feed `PAGE_SIZE` at a time. `total` drives
-  // the "Showing X–Y of Z" label + the prev/next enabled state.
-  const [skip, setSkip] = useState(0);
+  // `rows` grows PAGE_SIZE at a time on scroll until it reaches `total`.
   const [total, setTotal] = useState(0);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [moreFailed, setMoreFailed] = useState(false);
+  // A short or all-duplicate batch ends the list, so a grown `total` can't loop.
+  const [reachedEnd, setReachedEnd] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
 
   // Inline action targets — opening either dialog stashes the row.
   const [parkTarget, setParkTarget] = useState<DashboardStyleRow | null>(null);
@@ -503,49 +501,89 @@ export default function StylesInFlightTable({
     setTab(initialTab);
   }, [initialTab]);
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    setError(false);
-    // Requests overlap when tabs/filters/dates are changed quickly, and they do
-    // not come back in order. Without this, a slower earlier response lands last
-    // and repaints the view with the PREVIOUS query's rows and chip counts.
-    // Same guard the production board uses.
-    const my = ++reqRef.current;
-    try {
-      const res = await getDashboardStyles({
+  const fetchRows = useCallback(
+    (skip: number, take: number) =>
+      getDashboardStyles({
         tab,
         search: debouncedSearch.trim() || undefined,
         statuses: statuses.length ? statuses : undefined,
         from,
         to,
         skip,
-        take: PAGE_SIZE,
-      });
-      if (reqRef.current !== my) return;
-      setRows(res.rows);
-      setTotal(res.page.total);
-      setTabCounts(res.tabCounts);
-    } catch {
-      if (reqRef.current !== my) return;
-      setRows([]);
-      setTotal(0);
-      setTabCounts({});
-      setError(true);
-    } finally {
-      if (reqRef.current === my) setLoading(false);
-    }
-  }, [tab, debouncedSearch, statuses, from, to, skip]);
+        take,
+      }),
+    [tab, debouncedSearch, statuses, from, to],
+  );
+
+  // `silent` re-reads `count` rows after an action: no skeleton, old rows kept on failure.
+  const load = useCallback(
+    async (count = PAGE_SIZE, silent = false) => {
+      // Only the newest request may write state; a slower older one is dropped.
+      const my = ++reqRef.current;
+      if (silent) setRefreshing(true);
+      else {
+        setLoading(true);
+        setError(false);
+      }
+      setMoreFailed(false);
+      try {
+        const got: DashboardStyleRow[] = [];
+        let skip = 0;
+        let take: number;
+        let res: Awaited<ReturnType<typeof fetchRows>>;
+        // The BE caps one request at MAX_TAKE rows.
+        do {
+          take = Math.min(MAX_TAKE, count - skip);
+          res = await fetchRows(skip, take);
+          if (reqRef.current !== my) return;
+          skip += res.rows.length;
+          const seen = new Set(got.map((r) => r.id));
+          got.push(...res.rows.filter((r) => !seen.has(r.id)));
+        } while (res.rows.length === take && skip < count);
+        setRows(got);
+        setReachedEnd(res.rows.length < take);
+        setTotal(res.page.total);
+        setTabCounts(res.tabCounts);
+      } catch {
+        if (reqRef.current !== my || silent) return;
+        setRows([]);
+        setTotal(0);
+        setTabCounts({});
+        setError(true);
+      } finally {
+        if (reqRef.current === my) {
+          setLoading(false);
+          setRefreshing(false);
+        }
+      }
+    },
+    [fetchRows],
+  );
 
   useEffect(() => {
     void load();
   }, [load]);
 
-  // Reset to the first page whenever the result SET changes (tab / search /
-  // status filter / date window) — otherwise a stale `skip` could land past
-  // the last page.
-  useEffect(() => {
-    setSkip(0);
-  }, [tab, debouncedSearch, statuses, from, to]);
+  const loadMore = () => {
+    const my = reqRef.current;
+    setLoadingMore(true);
+    setMoreFailed(false);
+    fetchRows(rows.length, PAGE_SIZE)
+      .then((res) => {
+        if (reqRef.current !== my) return;
+        // A row that changed bucket meanwhile shifts the offset; skip ones already shown.
+        const seen = new Set(rows.map((r) => r.id));
+        const fresh = res.rows.filter((r) => !seen.has(r.id));
+        setRows((prev) => [...prev, ...fresh]);
+        setReachedEnd(res.rows.length < PAGE_SIZE || fresh.length === 0);
+        setTotal(res.page.total);
+        setTabCounts(res.tabCounts);
+      })
+      .catch(() => {
+        if (reqRef.current === my) setMoreFailed(true);
+      })
+      .finally(() => setLoadingMore(false));
+  };
 
   // Clear the status filter on any tab switch — the previous tab's statuses
   // aren't reachable in the new bucket (and the control's options change).
@@ -557,7 +595,7 @@ export default function StylesInFlightTable({
 
   // Refetch the table AND let the Home refresh its cards.
   const afterAction = () => {
-    void load();
+    void load(Math.max(rows.length, PAGE_SIZE), true);
     onActionDone?.();
   };
 
@@ -1384,52 +1422,9 @@ export default function StylesInFlightTable({
   const sumWidths = (cols: QueueColumn<DashboardStyleRow>[]) =>
     `calc(${cols.map((c) => c.width ?? '205px').join(' + ')})`;
 
-  // "Showing X–Y of Z" + prev/next — rendered both above and below the table
-  // (the bottom copy saves a scroll-back-up after working a full page).
-  const pager =
-    total > 0 ? (
-      <div className="flex items-center gap-3">
-        <span className="text-[12px] tabular-nums text-[var(--color-muted-foreground)]">
-          {t('dashboard.table.showing', {
-            from: skip + 1,
-            to: Math.min(skip + PAGE_SIZE, total),
-            total,
-            defaultValue: `Showing ${skip + 1}–${Math.min(
-              skip + PAGE_SIZE,
-              total,
-            )} of ${total}`,
-          })}
-        </span>
-        <div className="flex items-center gap-1">
-          <button
-            type="button"
-            aria-label={t('dashboard.table.prevPage', {
-              defaultValue: 'Previous page',
-            })}
-            disabled={skip === 0}
-            onClick={() => setSkip((s) => Math.max(0, s - PAGE_SIZE))}
-            className="inline-flex h-8 w-8 items-center justify-center rounded-[var(--radius-sm)] border border-[var(--color-border)] text-[var(--color-foreground)] transition-colors hover:bg-[var(--color-surface-2)] disabled:pointer-events-none disabled:opacity-40"
-          >
-            <ChevronLeft size={16} />
-          </button>
-          <button
-            type="button"
-            aria-label={t('dashboard.table.nextPage', {
-              defaultValue: 'Next page',
-            })}
-            disabled={skip + PAGE_SIZE >= total}
-            onClick={() => setSkip((s) => s + PAGE_SIZE)}
-            className="inline-flex h-8 w-8 items-center justify-center rounded-[var(--radius-sm)] border border-[var(--color-border)] text-[var(--color-foreground)] transition-colors hover:bg-[var(--color-surface-2)] disabled:pointer-events-none disabled:opacity-40"
-          >
-            <ChevronRight size={16} />
-          </button>
-        </div>
-      </div>
-    ) : null;
-
   return (
     <div className="space-y-3">
-      {/* One unified panel: tabs · search/pagination · table all share a
+      {/* One unified panel: tabs · search · table all share a
           single bordered card (the "Style tracking" treatment). */}
       <section className="overflow-hidden rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface)] shadow-sm">
         {/* Tabs row — the QueueTabs' own bottom border is the divider. */}
@@ -1445,7 +1440,7 @@ export default function StylesInFlightTable({
           />
         </div>
 
-        {/* Search · date filter · pagination row. */}
+        {/* Search · status filter row. */}
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--color-border)] px-4 py-3">
           <div className="flex flex-1 flex-wrap items-center gap-2">
             <SearchInput
@@ -1478,9 +1473,6 @@ export default function StylesInFlightTable({
               />
             )}
           </div>
-
-          {/* "Showing X–Y of Z" + prev/next (mirrored at the table bottom). */}
-          {pager}
         </div>
 
         <StyleQueueTable<DashboardStyleRow>
@@ -1502,23 +1494,23 @@ export default function StylesInFlightTable({
           rowAccent={(row) => row.lifecycle === 'draft'}
         />
 
-        {/* Bottom bar — "View all" (resets the date window to show every
-            product) on the left; the pager mirror on the right so you can page
-            without scrolling back up after working a full page. */}
-        {(onViewAll || pager) && (
-          <div className="flex items-center justify-between gap-3 border-t border-[var(--color-border)] px-4 py-3">
-            {onViewAll ? (
-              <button
-                type="button"
-                onClick={onViewAll}
-                className="text-[13px] font-medium text-[var(--color-primary)] transition-colors hover:underline"
-              >
-                {t('dashboard.table.viewAll', { defaultValue: 'View all' })}
-              </button>
-            ) : (
-              <span />
-            )}
-            {pager}
+        <ScrollLoader
+          hasMore={!loading && !refreshing && !error && !reachedEnd && rows.length < total}
+          loading={loadingMore}
+          failed={moreFailed}
+          onLoad={loadMore}
+        />
+
+        {/* "View all" resets the date window to show every product. */}
+        {onViewAll && (
+          <div className="border-t border-[var(--color-border)] px-4 py-3">
+            <button
+              type="button"
+              onClick={onViewAll}
+              className="text-[13px] font-medium text-[var(--color-primary)] transition-colors hover:underline"
+            >
+              {t('dashboard.table.viewAll', { defaultValue: 'View all' })}
+            </button>
           </div>
         )}
       </section>
