@@ -230,7 +230,12 @@ export default function NewPurchaseOrder() {
                     </Select>
                   </td>
                   <td className={`${cell} w-32`}>
-                    <Input className={small} value={l.styleCode} onChange={(e) => setLine(i, { styleCode: e.target.value })} />
+                    <Input
+                      className={small}
+                      placeholder={t('po.styleIdAuto', { defaultValue: 'Auto' })}
+                      value={l.styleCode}
+                      onChange={(e) => setLine(i, { styleCode: e.target.value })}
+                    />
                   </td>
                   <td className={`${cell} w-10 pr-3`}>
                     {lines.length > 1 && (
