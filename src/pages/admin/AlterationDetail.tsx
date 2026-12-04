@@ -1,16 +1,21 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft, Printer } from 'lucide-react';
+import { useToast } from '@/components/ui/toast';
+import { apiErrorMessage } from '@/api/apiClient';
+import { openPrintWindow, printReturnHandover } from '@/components/production/printChallan';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Badge } from '@/components/ui/badge';
+import { ReturnStatusBadge, SizeChips, returnSubtitle } from '@/components/alteration/ReturnCells';
 import { Button } from '@/components/ui/button';
 import { HoverThumbnail } from '@/components/dashboard/StylesInFlightTable';
 import { useAlterationLabels } from '@/lib/alteration';
 import { is404 } from '@/api/_errors';
 import {
   getAlteration,
+  getHandover,
   type AlterationEntry,
   type AlterationTimelineEntry,
 } from '@/api/alteration';
@@ -27,6 +32,8 @@ function fmtDateTime(iso: string): string {
 /** One alteration entry: what came in, who has it, and every step it took. */
 export default function AlterationDetail() {
   const { t } = useTranslation();
+  const toast = useToast();
+  const [printing, setPrinting] = useState(false);
   const { id = '' } = useParams();
   const navigate = useNavigate();
   const location = useLocation();
@@ -96,17 +103,33 @@ export default function AlterationDetail() {
   }
 
   const { entry: e, timeline } = data;
+  const tailorName = e.tailorName ?? e.subLots.find((l) => l.tailorName)?.tailorName ?? null;
+  const tailor = tailorName ?? t('admin.alteration.tailor', { defaultValue: 'Tailor' });
+  // Once split, good / altered / dispatched live on the sub-lots.
+  const split = e.subLots.length > 0;
 
   const stepLabel = (s: AlterationTimelineEntry) => {
-    if (s.from == null) return t('admin.alteration.step.received', { defaultValue: 'Received' });
-    if (s.from === 'received' && s.qtyGood != null) {
+    if (s.from == null) {
+      return s.parentEntryNo
+        ? t('admin.alteration.step.madeAtQc', { defaultValue: 'Made at QC from {{no}}', no: s.parentEntryNo })
+        : t('admin.alteration.step.received', { defaultValue: 'Received' });
+    }
+    if (s.to === 'sent') {
+      return t('admin.alteration.step.handedOver', { defaultValue: 'On challan {{no}} to production', no: s.handoverNo ?? '' });
+    }
+    if (s.from === 'sent') {
+      return s.to === 'awaiting_qc'
+        ? t('admin.alteration.step.accepted', { defaultValue: 'Production accepted {{no}}', no: s.handoverNo ?? '' })
+        : t('admin.alteration.step.handoverCancelled', { defaultValue: 'Challan {{no}} cancelled', no: s.handoverNo ?? '' });
+    }
+    if (s.qtyGood != null) {
       return s.qtyAlteration
         ? t('admin.alteration.step.qcAltered', {
             defaultValue: 'QC · {{good}} good, {{alt}} to {{tailor}}, {{scr}} scrapped',
             good: s.qtyGood,
             alt: s.qtyAlteration,
             scr: s.qtyScrapped ?? 0,
-            tailor: e.tailorName ?? t('admin.alteration.tailor', { defaultValue: 'Tailor' }),
+            tailor,
           })
         : t('admin.alteration.step.qc', {
             defaultValue: 'QC · {{good}} good, {{scr}} scrapped',
@@ -117,7 +140,7 @@ export default function AlterationDetail() {
     if (s.to === 'in_alteration' && s.from === 'received') {
       return t('admin.alteration.step.sent', {
         defaultValue: 'Sent to {{tailor}}',
-        tailor: e.tailorName ?? t('admin.alteration.tailor', { defaultValue: 'Tailor' }),
+        tailor,
       });
     }
     if (s.to === 'on_hold') return t('admin.alteration.step.held', { defaultValue: 'On hold' });
@@ -138,11 +161,44 @@ export default function AlterationDetail() {
     return statusLabel(s.to);
   };
 
-  const facts: [string, string | null][] = [
+  const printHandover = (id: number) => {
+    const w = openPrintWindow();
+    if (!w) {
+      toast.show(t('admin.alteration.popupBlocked', { defaultValue: 'Allow pop-ups for this site to print.' }), 'error');
+      return;
+    }
+    setPrinting(true);
+    getHandover(id)
+      .then((h) => printReturnHandover(h, w))
+      .catch((err) => {
+        w.close();
+        toast.show(apiErrorMessage(err) ?? t('admin.alteration.printFailed', { defaultValue: "Couldn't load the challan." }), 'error');
+      })
+      .finally(() => setPrinting(false));
+  };
+
+  const facts: [string, ReactNode][] = [
     [t('admin.alteration.sourceLabel', { defaultValue: 'Source' }), sourceLabel(e.source)],
     [t('admin.alteration.channel', { defaultValue: 'Channel' }), e.channel ? channelLabel(e.channel) : null],
     [t('admin.alteration.sourceRef', { defaultValue: 'Reference' }), e.sourceRef],
-    [t('admin.alteration.tailor', { defaultValue: 'Tailor' }), e.tailorName],
+    [
+      t('admin.alteration.handover.label', { defaultValue: 'Challan to production' }),
+      e.handover ? (
+        <span className="inline-flex items-center gap-1.5">
+          {e.handover.handoverNo}
+          <Button
+            size="xs"
+            variant="outline"
+            disabled={printing}
+            aria-label={t('admin.alteration.handover.print', { defaultValue: 'Print challan {{no}}', no: e.handover.handoverNo })}
+            onClick={() => e.handover && printHandover(e.handover.id)}
+          >
+            <Printer size={14} />
+          </Button>
+        </span>
+      ) : null,
+    ],
+    [t('admin.alteration.tailor', { defaultValue: 'Tailor' }), tailorName],
     [t('admin.alteration.createdBy', { defaultValue: 'Received by' }), e.createdBy?.name ?? null],
   ];
 
@@ -155,11 +211,16 @@ export default function AlterationDetail() {
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
             <h1 className="text-2xl font-bold tracking-tight">{e.entryNo}</h1>
-            <Badge variant={e.status === 'on_hold' ? 'rework' : 'outline'}>{statusLabel(e.status)}</Badge>
+            <ReturnStatusBadge status={e.status} />
+            {e.parent && (
+              <Link to={`/admin/returns/${e.parent.id}`} state={{ from: backTo }} className="font-mono text-xs text-[var(--color-primary)] hover:underline">
+                {t('admin.alteration.subLotOf', { defaultValue: 'Sub-lot of {{no}}', no: e.parent.entryNo })}
+              </Link>
+            )}
           </div>
           <div className="text-sm font-semibold">{e.styleRef ?? '—'}</div>
           <div className="text-xs text-[var(--color-muted-foreground)]">
-            {[e.brandName, e.colourName, e.name !== e.styleRef ? e.name : null].filter(Boolean).join(' · ')}
+            {returnSubtitle(e)}
           </div>
         </div>
       </header>
@@ -192,49 +253,87 @@ export default function AlterationDetail() {
             <CardTitle>{t('admin.alteration.sizes', { defaultValue: 'Sizes' })}</CardTitle>
           </CardHeader>
           <CardContent>
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="border-b border-[var(--color-border)] text-[10.5px] uppercase tracking-wider text-[var(--color-muted-foreground)]">
-                  <th className="py-2 pr-3 text-left font-semibold">
-                    {t('admin.production.size', { defaultValue: 'Size' })}
-                  </th>
-                  <th className="py-2 pr-3 text-left font-semibold">
-                    {t('admin.alteration.sku', { defaultValue: 'SKU' })}
-                  </th>
-                  <th className="py-2 pr-3 text-right font-semibold">
-                    {t('admin.alteration.in', { defaultValue: 'In' })}
-                  </th>
-                  <th className="py-2 pr-3 text-right font-semibold">
-                    {t('admin.alteration.good', { defaultValue: 'Good' })}
-                  </th>
-                  <th className="py-2 pr-3 text-right font-semibold">
-                    {t('admin.alteration.altered', { defaultValue: 'Altered' })}
-                  </th>
-                  <th className="py-2 pr-3 text-right font-semibold">
-                    {t('admin.alteration.scrapped', { defaultValue: 'Scrapped' })}
-                  </th>
-                  <th className="py-2 text-right font-semibold">
-                    {t('admin.alteration.dispatchedCol', { defaultValue: 'Dispatched' })}
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {e.sizes.map((s) => (
-                  <tr key={s.sku} className="border-b border-[var(--color-border)]/60 last:border-b-0">
-                    <td className="py-2 pr-3 font-semibold">{s.size}</td>
-                    <td className="py-2 pr-3 font-mono text-xs text-[var(--color-muted-foreground)]">{s.sku}</td>
-                    <td className="py-2 pr-3 text-right">{s.qtyIn}</td>
-                    <td className="py-2 pr-3 text-right">{s.qtyGood ?? '—'}</td>
-                    <td className="py-2 pr-3 text-right">{s.qtyOut ?? '—'}</td>
-                    <td className="py-2 pr-3 text-right">{s.qtyScrapped ?? '—'}</td>
-                    <td className="py-2 text-right">{s.qtyDispatched || '—'}</td>
+            <div className="max-w-full overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="border-b border-[var(--color-border)] text-[10.5px] uppercase tracking-wider text-[var(--color-muted-foreground)]">
+                    <th className="py-2 pr-3 text-left font-semibold">
+                      {t('admin.production.size', { defaultValue: 'Size' })}
+                    </th>
+                    <th className="py-2 pr-3 text-left font-semibold">
+                      {t('admin.alteration.sku', { defaultValue: 'SKU' })}
+                    </th>
+                    <th className="py-2 pr-3 text-right font-semibold">
+                      {t('admin.alteration.in', { defaultValue: 'In' })}
+                    </th>
+                    {!split && (
+                      <>
+                        <th className="py-2 pr-3 text-right font-semibold">
+                          {t('admin.alteration.good', { defaultValue: 'Good' })}
+                        </th>
+                        <th className="py-2 pr-3 text-right font-semibold">
+                          {t('admin.alteration.altered', { defaultValue: 'Altered' })}
+                        </th>
+                      </>
+                    )}
+                    <th className="py-2 pr-3 text-right font-semibold">
+                      {t('admin.alteration.scrapped', { defaultValue: 'Scrapped' })}
+                    </th>
+                    {!split && (
+                      <th className="py-2 text-right font-semibold">
+                        {t('admin.alteration.dispatchedCol', { defaultValue: 'Dispatched' })}
+                      </th>
+                    )}
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {e.sizes.map((s) => (
+                    <tr key={s.sku} className="border-b border-[var(--color-border)]/60 last:border-b-0">
+                      <td className="py-2 pr-3 font-semibold">{s.size}</td>
+                      <td className="py-2 pr-3 font-mono text-xs text-[var(--color-muted-foreground)]">{s.sku}</td>
+                      <td className="py-2 pr-3 text-right">{s.qtyIn}</td>
+                      {!split && (
+                        <>
+                          <td className="py-2 pr-3 text-right">{s.qtyGood ?? '—'}</td>
+                          <td className="py-2 pr-3 text-right">{s.qtyOut ?? '—'}</td>
+                        </>
+                      )}
+                      <td className="py-2 pr-3 text-right">{s.qtyScrapped ?? '—'}</td>
+                      {!split && <td className="py-2 text-right">{s.qtyDispatched || '—'}</td>}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </CardContent>
         </Card>
       </div>
+
+      {e.subLots.length > 0 && (
+        <Card>
+          <CardHeader>
+            <CardTitle>{t('admin.alteration.subLots', { defaultValue: 'Sub-lots' })}</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <ul className="space-y-2 text-sm">
+              {e.subLots.map((l) => (
+                <li key={l.id} className="flex flex-wrap items-center gap-3">
+                  <Link to={`/admin/returns/${l.id}`} state={{ from: backTo }} className="w-36 font-mono text-xs text-[var(--color-primary)] hover:underline">
+                    {l.entryNo}
+                  </Link>
+                  <span className="w-44 truncate">
+                    {(l.qtyGood ?? 0) > 0
+                      ? t('admin.alteration.passed', { defaultValue: 'Passed' })
+                      : l.tailorName ?? t('admin.alteration.toAlteration', { defaultValue: 'Alteration' })}
+                  </span>
+                  <SizeChips sizes={l.sizes} />
+                  <ReturnStatusBadge status={l.status} />
+                </li>
+              ))}
+            </ul>
+          </CardContent>
+        </Card>
+      )}
 
       {e.challans.length > 0 && (
         <Card>

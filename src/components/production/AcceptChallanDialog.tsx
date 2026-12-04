@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Badge } from '@/components/ui/badge';
 import { CheckCircle2 } from 'lucide-react';
 import { Dialog } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
@@ -67,7 +68,12 @@ export default function AcceptChallanDialog({
               ? t('admin.production.dispatch.correct.eyebrow', { defaultValue: 'Correct received qty' })
               : t('admin.production.dispatch.accept.eyebrow', { defaultValue: 'Receive challan' })}
           </div>
-          <div className="truncate text-base font-semibold">{dispatch.challanNo}</div>
+          <div className="flex items-center gap-2">
+            <span className="truncate text-base font-semibold">{dispatch.challanNo}</span>
+            {dispatch.isReturn && (
+              <Badge variant="rework">{t('admin.production.dispatch.fromReturns', { defaultValue: 'From returns' })}</Badge>
+            )}
+          </div>
           <div className="truncate text-[11px] font-normal text-[var(--color-muted-foreground)]">
             {dispatch.destWarehouseName}
           </div>

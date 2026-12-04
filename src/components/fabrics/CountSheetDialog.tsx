@@ -140,7 +140,7 @@ export default function CountSheetDialog({
         </div>
 
         {rows.length > 0 && (
-          <div className="max-h-[45vh] overflow-y-auto rounded-[var(--radius-md)] border border-[var(--color-border)]">
+          <div className="max-h-[45vh] overflow-auto rounded-[var(--radius-md)] border border-[var(--color-border)]">
             <table className="w-full text-[13px]">
               <thead className="sticky top-0 bg-[var(--color-surface-2)] text-[11px] font-semibold uppercase tracking-wider text-[var(--color-muted-foreground)]">
                 <tr>

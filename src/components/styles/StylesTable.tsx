@@ -1029,7 +1029,7 @@ function ColourFamilySubTable({
   const { t } = useTranslation();
   void parent; // (parent identity is conveyed by the row above the block)
   return (
-    <div className="rounded-[var(--radius-sm)] border-l-2 border-[var(--color-primary)]/40 bg-[var(--color-background)] overflow-hidden">
+    <div className="rounded-[var(--radius-sm)] border-l-2 border-[var(--color-primary)]/40 bg-[var(--color-background)] overflow-x-auto">
       <table className="w-full text-[12.5px]">
         <thead className="bg-[var(--color-surface-2)]/60 text-[var(--color-muted-foreground)] text-[10px] uppercase tracking-wider">
           <tr>

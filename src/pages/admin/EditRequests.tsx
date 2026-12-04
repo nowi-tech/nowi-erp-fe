@@ -216,27 +216,29 @@ function DiffTable({
   const fields = Object.keys(after).filter((k) => after[k] !== undefined);
   if (fields.length === 0) return null;
   return (
-    <table className="mt-2 text-xs">
-      <tbody>
-        {fields.map((k) => (
-          <tr key={k}>
-            <td className="pr-3 text-[var(--color-muted-foreground)] align-top">
-              {k}
-            </td>
-            <td className="pr-3 align-top">
-              <span className="line-through text-[var(--color-muted-foreground)]">
-                {fmt(before?.[k])}
-              </span>
-            </td>
-            <td className="align-top">
-              <span className="font-semibold text-[var(--color-foreground)]">
-                {fmt(after[k])}
-              </span>
-            </td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
+    <div className="max-w-full overflow-x-auto">
+      <table className="mt-2 text-xs">
+        <tbody>
+          {fields.map((k) => (
+            <tr key={k}>
+              <td className="pr-3 text-[var(--color-muted-foreground)] align-top">
+                {k}
+              </td>
+              <td className="pr-3 align-top">
+                <span className="line-through text-[var(--color-muted-foreground)]">
+                  {fmt(before?.[k])}
+                </span>
+              </td>
+              <td className="align-top">
+                <span className="font-semibold text-[var(--color-foreground)]">
+                  {fmt(after[k])}
+                </span>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }
 

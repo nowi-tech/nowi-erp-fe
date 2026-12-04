@@ -286,52 +286,54 @@ export default function DailyEntryDialog({
           </div>
         </div>
 
-        <table className="w-full text-sm">
-          <thead>
-            <tr className="border-b border-[var(--color-border)] text-[10.5px] uppercase tracking-wider text-[var(--color-muted-foreground)]">
-              <th className="py-2 pr-3 text-left font-semibold">
-                {t('admin.production.size', { defaultValue: 'Size' })}
-              </th>
-              <th className="py-2 pr-3 text-left font-semibold">
-                {t('admin.production.entry.soFar', {
-                  defaultValue: '{{stage}} so far',
-                  stage: colText,
-                })}
-              </th>
-              <th className="py-2 pr-3 text-left font-semibold">
-                {t('admin.production.entry.add', { defaultValue: 'Add' })}
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {base.sizes.map((s) => (
-              <tr key={s.sku} className="border-b border-[var(--color-border)]/60">
-                <td className="py-2 pr-3 font-semibold">{s.size}</td>
-                <td className="py-2 pr-3 tabular-nums">{soFar(s)}</td>
-                <td className="py-2 pr-3">
-                  <Input
-                    type="number"
-                    min={0}
-                    inputMode="numeric"
-                    className="h-9 w-24 text-center text-sm font-semibold"
-                    value={added[s.sku] ? String(added[s.sku]) : ''}
-                    onChange={(e) =>
-                      setAdded((p) => ({
-                        ...p,
-                        [s.sku]: Math.max(0, Number.parseInt(e.target.value, 10) || 0),
-                      }))
-                    }
-                    aria-label={t('admin.production.entry.addFor', {
-                      defaultValue: 'Add {{stage}} for size {{size}}',
-                      stage: colText,
-                      size: s.size,
-                    })}
-                  />
-                </td>
+        <div className="max-w-full overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="border-b border-[var(--color-border)] text-[10.5px] uppercase tracking-wider text-[var(--color-muted-foreground)]">
+                <th className="py-2 pr-3 text-left font-semibold">
+                  {t('admin.production.size', { defaultValue: 'Size' })}
+                </th>
+                <th className="py-2 pr-3 text-left font-semibold">
+                  {t('admin.production.entry.soFar', {
+                    defaultValue: '{{stage}} so far',
+                    stage: colText,
+                  })}
+                </th>
+                <th className="py-2 pr-3 text-left font-semibold">
+                  {t('admin.production.entry.add', { defaultValue: 'Add' })}
+                </th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {base.sizes.map((s) => (
+                <tr key={s.sku} className="border-b border-[var(--color-border)]/60">
+                  <td className="py-2 pr-3 font-semibold">{s.size}</td>
+                  <td className="py-2 pr-3 tabular-nums">{soFar(s)}</td>
+                  <td className="py-2 pr-3">
+                    <Input
+                      type="number"
+                      min={0}
+                      inputMode="numeric"
+                      className="h-9 w-24 text-center text-sm font-semibold"
+                      value={added[s.sku] ? String(added[s.sku]) : ''}
+                      onChange={(e) =>
+                        setAdded((p) => ({
+                          ...p,
+                          [s.sku]: Math.max(0, Number.parseInt(e.target.value, 10) || 0),
+                        }))
+                      }
+                      aria-label={t('admin.production.entry.addFor', {
+                        defaultValue: 'Add {{stage}} for size {{size}}',
+                        stage: colText,
+                        size: s.size,
+                      })}
+                    />
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
 
         {askFabric && (
           <FabricUsedField

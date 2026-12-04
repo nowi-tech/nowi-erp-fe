@@ -94,46 +94,48 @@ export default function DispatchReturnDialog({
               ))}
             </Select>
           </div>
-          <table className="text-sm">
-            <thead>
-              <tr className="border-b border-[var(--color-border)] text-[10.5px] uppercase tracking-wider text-[var(--color-muted-foreground)]">
-                <th className="py-2 pr-6 text-left font-semibold">
-                  {t('admin.production.size', { defaultValue: 'Size' })}
-                </th>
-                <th className="py-2 pr-6 text-right font-semibold">
-                  {t('admin.production.dispatch.build.remaining', { defaultValue: 'Remaining' })}
-                </th>
-                <th className="py-2 text-left font-semibold">
-                  {t('admin.production.dispatch.build.qty', { defaultValue: 'Qty' })}
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {lines.map((s) => (
-                <tr key={s.sku} className="border-b border-[var(--color-border)]/60">
-                  <td className="py-2 pr-6 font-semibold">{s.size}</td>
-                  <td className="py-2 pr-6 text-right">{s.qtyToDispatch}</td>
-                  <td className="py-2">
-                    <Input
-                      type="number"
-                      min={0}
-                      inputMode="numeric"
-                      className="h-9 w-20 text-center text-sm font-semibold"
-                      value={qty[s.sku] ? String(qty[s.sku]) : ''}
-                      placeholder="0"
-                      onChange={(e) =>
-                        setQty((prev) => ({
-                          ...prev,
-                          [s.sku]: Math.min(s.qtyToDispatch, Math.max(0, Number.parseInt(e.target.value, 10) || 0)),
-                        }))
-                      }
-                      aria-label={`qty ${s.size}`}
-                    />
-                  </td>
+          <div className="max-w-full overflow-x-auto">
+            <table className="text-sm">
+              <thead>
+                <tr className="border-b border-[var(--color-border)] text-[10.5px] uppercase tracking-wider text-[var(--color-muted-foreground)]">
+                  <th className="py-2 pr-6 text-left font-semibold">
+                    {t('admin.production.size', { defaultValue: 'Size' })}
+                  </th>
+                  <th className="py-2 pr-6 text-right font-semibold">
+                    {t('admin.production.dispatch.build.remaining', { defaultValue: 'Remaining' })}
+                  </th>
+                  <th className="py-2 text-left font-semibold">
+                    {t('admin.production.dispatch.build.qty', { defaultValue: 'Qty' })}
+                  </th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {lines.map((s) => (
+                  <tr key={s.sku} className="border-b border-[var(--color-border)]/60">
+                    <td className="py-2 pr-6 font-semibold">{s.size}</td>
+                    <td className="py-2 pr-6 text-right">{s.qtyToDispatch}</td>
+                    <td className="py-2">
+                      <Input
+                        type="number"
+                        min={0}
+                        inputMode="numeric"
+                        className="h-9 w-20 text-center text-sm font-semibold"
+                        value={qty[s.sku] ? String(qty[s.sku]) : ''}
+                        placeholder="0"
+                        onChange={(e) =>
+                          setQty((prev) => ({
+                            ...prev,
+                            [s.sku]: Math.min(s.qtyToDispatch, Math.max(0, Number.parseInt(e.target.value, 10) || 0)),
+                          }))
+                        }
+                        aria-label={`qty ${s.size}`}
+                      />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </div>
       )}
     </Dialog>

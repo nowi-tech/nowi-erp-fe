@@ -106,34 +106,36 @@ export default function CompleteAlterationDialog({
     >
       {entry && (
         <div className="space-y-4">
-          <table className="text-sm">
-            <thead>
-              <tr className="border-b border-[var(--color-border)] text-[10.5px] uppercase tracking-wider text-[var(--color-muted-foreground)]">
-                <th className="py-2 pr-6 text-left font-semibold">
-                  {t('admin.production.size', { defaultValue: 'Size' })}
-                </th>
-                <th className="py-2 pr-6 text-right font-semibold">
-                  {t('admin.alteration.sent', { defaultValue: 'Sent' })}
-                </th>
-                <th className="py-2 pr-4 text-left font-semibold">
-                  {t('admin.alteration.altered', { defaultValue: 'Altered' })}
-                </th>
-                <th className="py-2 text-left font-semibold">
-                  {t('admin.alteration.scrapped', { defaultValue: 'Scrapped' })}
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {sizes.map((s) => (
-                <tr key={s.sku} className="border-b border-[var(--color-border)]/60">
-                  <td className="py-2 pr-6 font-semibold">{s.size}</td>
-                  <td className="py-2 pr-6 text-right">{sentOf(s)}</td>
-                  <td className="py-2 pr-4">{qtyInput(s.sku, 'altered', s.size)}</td>
-                  <td className="py-2">{qtyInput(s.sku, 'scrapped', s.size)}</td>
+          <div className="max-w-full overflow-x-auto">
+            <table className="text-sm">
+              <thead>
+                <tr className="border-b border-[var(--color-border)] text-[10.5px] uppercase tracking-wider text-[var(--color-muted-foreground)]">
+                  <th className="py-2 pr-6 text-left font-semibold">
+                    {t('admin.production.size', { defaultValue: 'Size' })}
+                  </th>
+                  <th className="py-2 pr-6 text-right font-semibold">
+                    {t('admin.alteration.sent', { defaultValue: 'Sent' })}
+                  </th>
+                  <th className="py-2 pr-4 text-left font-semibold">
+                    {t('admin.alteration.altered', { defaultValue: 'Altered' })}
+                  </th>
+                  <th className="py-2 text-left font-semibold">
+                    {t('admin.alteration.scrapped', { defaultValue: 'Scrapped' })}
+                  </th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {sizes.map((s) => (
+                  <tr key={s.sku} className="border-b border-[var(--color-border)]/60">
+                    <td className="py-2 pr-6 font-semibold">{s.size}</td>
+                    <td className="py-2 pr-6 text-right">{sentOf(s)}</td>
+                    <td className="py-2 pr-4">{qtyInput(s.sku, 'altered', s.size)}</td>
+                    <td className="py-2">{qtyInput(s.sku, 'scrapped', s.size)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
           {needsReason && (
             <div>
               <Label required>{t('admin.alteration.closeReason', { defaultValue: 'Reason' })}</Label>

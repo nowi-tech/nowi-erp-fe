@@ -16,7 +16,7 @@ import { useLogoutConfirm } from '@/components/auth/useLogoutConfirm';
 import LanguageToggle from '@/components/LanguageToggle';
 import Logo from '@/components/Logo';
 import { cn } from '@/lib/utils';
-import { INSTANCES } from '@/lib/instance';
+import { APP_NAME, INSTANCES } from '@/lib/instance';
 import { NAV_SECTIONS, isNavItemHidden, type NavItem, type NavSection } from './nav';
 import { userAllRoles } from '@/lib/userRoles';
 import { RailTooltip, SectionFlyout } from '@/components/ui/sidebar-tooltip';
@@ -223,6 +223,14 @@ function usePageContext(): { sectionKey: string; labelKey: string } | null {
 function PageContext() {
   const { t } = useTranslation();
   const ctx = usePageContext();
+  const section = ctx ? t(ctx.sectionKey) : '';
+  const page = ctx ? t(ctx.labelKey) : '';
+  useEffect(() => {
+    document.title = page ? `${page} · ${APP_NAME}` : APP_NAME;
+    return () => {
+      document.title = APP_NAME;
+    };
+  }, [page]);
   return (
     <nav
       aria-label={t('common.navigation')}
@@ -230,15 +238,16 @@ function PageContext() {
     >
       {ctx ? (
         <>
-          <span className="text-[var(--color-header-crumb)] truncate">
-            {t(ctx.sectionKey)}
-          </span>
-          <span aria-hidden className="text-[var(--color-header-crumb)]">
-            /
-          </span>
-          <span className="font-medium text-[var(--color-foreground)] truncate">
-            {t(ctx.labelKey)}
-          </span>
+          {/* A page named like its section shows once. */}
+          {section !== page && (
+            <>
+              <span className="text-[var(--color-header-crumb)] truncate">{section}</span>
+              <span aria-hidden className="text-[var(--color-header-crumb)]">
+                /
+              </span>
+            </>
+          )}
+          <span className="font-medium text-[var(--color-foreground)] truncate">{page}</span>
         </>
       ) : (
         // No page context (e.g. the dashboard) — show the NOWI logo as the

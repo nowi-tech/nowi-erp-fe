@@ -74,6 +74,8 @@ interface StyleQueueTableProps<R> {
   actionsWidth?: string;
   /** Subtle row highlight — e.g. un-reviewed inbox submissions. */
   rowAccent?: (row: R) => boolean;
+  /** Extra classes per row, e.g. a nested row under its parent. */
+  rowClassName?: (row: R) => string | undefined;
   /** Explanatory note rendered under the table (Stitch footer copy). */
   footerNote?: ReactNode;
   /** Drop the table's own card chrome (border / rounding / shadow) — used when
@@ -98,6 +100,7 @@ export function StyleQueueTable<R>({
   renderActions,
   actionsWidth,
   rowAccent,
+  rowClassName,
   footerNote,
   bare = false,
   minWidth,
@@ -191,6 +194,7 @@ export function StyleQueueTable<R>({
                       'hover:bg-[var(--color-muted)] focus-within:bg-[var(--color-muted)]',
                       rowAccent?.(row) &&
                         'bg-[var(--color-primary)]/[0.04] [--row-bg:color-mix(in_srgb,var(--color-primary)_4%,var(--color-surface))]',
+                      rowClassName?.(row),
                     )}
                   >
                     {columns.map((col) => (

@@ -323,7 +323,7 @@ export default function DispatchTab({
                     <div className="text-[11px] text-[var(--color-muted-foreground)]">{fmtDate(d.dispatchedAt)}</div>
                     {d.isReturn && (
                       <Badge variant="rework" className="mt-1">
-                        {t('admin.production.dispatch.return', { defaultValue: 'Return' })}
+                        {t('admin.production.dispatch.fromReturns', { defaultValue: 'From returns' })}
                       </Badge>
                     )}
                   </div>
