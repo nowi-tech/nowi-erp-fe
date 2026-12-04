@@ -1126,24 +1126,37 @@ function KpiRow({
   const dash = '\u2014';
   const lotsLine = (n: number) => ({
     label: t('admin.production.kpi.lots', { defaultValue: 'Lots' }),
-    value: n,
+    value: n.toLocaleString(),
   });
+  const piecesLine = (n: number) => ({
+    label: t('admin.production.kpi.pieces', { defaultValue: 'Pieces' }),
+    value: n.toLocaleString(),
+  });
+  // Guarded: an API deploy that lags the front end leaves the style counts out.
+  const styles = (n: number | undefined) =>
+    n == null ? (
+      dash
+    ) : (
+      <>
+        {n.toLocaleString()}{' '}
+        <span className="text-[13px] font-medium text-[var(--color-muted-foreground)]">
+          {n === 1
+            ? t('admin.production.kpi.styleOne', { defaultValue: 'style' })
+            : t('admin.production.kpi.styleMany', { defaultValue: 'styles' })}
+        </span>
+      </>
+    );
 
   return (
-    // Styles on the floor first, then left to right is a lot's path: planned, sewn, finished, shipped.
+    // Left to right is a lot's path: planned, on the floor, sewn, finished, shipped.
     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-6">
       <SummaryCard
-        label={t('admin.production.kpi.styles', { defaultValue: 'Styles in production' })}
-        // Guarded: an API deploy that lags the front end leaves `styles` out.
-        value={kpis?.styles != null ? kpis.styles.toLocaleString() : dash}
-        onClick={() => onTab('in_production')}
-      />
-      <SummaryCard
         label={t('admin.production.kpi.pipeline', { defaultValue: 'In pipeline' })}
-        value={kpis?.pipeline.units.toLocaleString() ?? dash}
+        value={styles(kpis?.pipeline.styles)}
         breakdown={
           kpis
             ? [
+                piecesLine(kpis.pipeline.units),
                 lotsLine(kpis.pipeline.lots),
                 ...(kpis.fabricShortLots > 0
                   ? [
@@ -1160,26 +1173,37 @@ function KpiRow({
         onClick={() => onTab('planning')}
       />
       <SummaryCard
+        label={t('admin.production.kpi.styles', { defaultValue: 'Styles in production' })}
+        value={kpis?.styles != null ? kpis.styles.toLocaleString() : dash}
+        onClick={() => onTab('in_production')}
+      />
+      <SummaryCard
         label={t('admin.production.kpi.sewing', { defaultValue: 'In sewing' })}
-        value={kpis?.sewing.units.toLocaleString() ?? dash}
-        breakdown={kpis ? [lotsLine(kpis.sewing.lots)] : undefined}
+        value={styles(kpis?.sewing.styles)}
+        breakdown={kpis ? [piecesLine(kpis.sewing.units), lotsLine(kpis.sewing.lots)] : undefined}
         onClick={() => onTab('in_production')}
       />
       <SummaryCard
         label={t('admin.production.kpi.finishing', { defaultValue: 'In finishing' })}
-        value={kpis?.finishing.units.toLocaleString() ?? dash}
-        breakdown={kpis ? [lotsLine(kpis.finishing.lots)] : undefined}
+        value={styles(kpis?.finishing.styles)}
+        breakdown={kpis ? [piecesLine(kpis.finishing.units), lotsLine(kpis.finishing.lots)] : undefined}
         onClick={() => onTab('in_production')}
       />
       <SummaryCard
         label={t('admin.production.kpi.finished', { defaultValue: 'Finished' })}
-        value={kpis?.entries.finishing.toLocaleString() ?? dash}
+        value={styles(kpis?.entries.finishedStyles)}
         // Pieces finished in the window, whichever tab their lot sits in now.
+        breakdown={
+          kpis ? [piecesLine(kpis.entries.finishing), lotsLine(kpis.entries.finishedLots ?? 0)] : undefined
+        }
         hideView
       />
       <SummaryCard
         label={t('admin.production.kpi.dispatched', { defaultValue: 'Dispatched' })}
-        value={kpis?.entries.dispatched.toLocaleString() ?? dash}
+        value={styles(kpis?.entries.dispatchedStyles)}
+        breakdown={
+          kpis ? [piecesLine(kpis.entries.dispatched), lotsLine(kpis.entries.dispatchedLots ?? 0)] : undefined
+        }
         hideView
       />
     </div>

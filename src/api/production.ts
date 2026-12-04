@@ -160,18 +160,34 @@ export interface BatchFabric {
   check: FabricPlanCheck | null;
 }
 
+export interface StageKpi {
+  units: number;
+  lots: number;
+  styles: number;
+}
+
 export interface ProductionKpis {
   /** Open lots by where they are now; a held lot counts under the stage it paused from. */
-  pipeline: { units: number; lots: number };
+  pipeline: StageKpi;
   /** Cutting, stitching and alteration. */
-  sewing: { units: number; lots: number };
-  finishing: { units: number; lots: number };
-  /** Distinct styles among the lots the Production tab lists, under the board's filters. */
+  sewing: StageKpi;
+  finishing: StageKpi;
+  /** Distinct styles among the lots the Production tab lists; less than sewing + finishing when a style is in both. */
   styles: number;
   /** Planning lots whose fabric check says short. */
   fabricShortLots: number;
   /** Net pieces entered per stage, and lots touched, on work dates inside the date window. */
-  entries: { cutting: number; stitching: number; finishing: number; lots: number; dispatched: number };
+  entries: {
+    cutting: number;
+    stitching: number;
+    finishing: number;
+    lots: number;
+    dispatched: number;
+    finishedLots: number;
+    finishedStyles: number;
+    dispatchedLots: number;
+    dispatchedStyles: number;
+  };
   /** Row count per board tab — the chips on the tab strip. */
   tabCounts: {
     planning: number;

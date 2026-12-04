@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { ArrowRight } from 'lucide-react';
@@ -20,8 +21,8 @@ import { cn } from '@/lib/utils';
  */
 export interface SummaryCardProps {
   label: string;
-  /** Rendered as-is, so a caller can pass "4.2d" as well as a count. */
-  value: string | number;
+  /** Rendered as-is, so a caller can pass "4.2d", a count, or a count with a unit. */
+  value: ReactNode;
   /** Muted "label · value" rows under the count. Values sit right-aligned. */
   breakdown?: { label: string; value: string | number; tone?: 'danger' }[];
   to?: string;
