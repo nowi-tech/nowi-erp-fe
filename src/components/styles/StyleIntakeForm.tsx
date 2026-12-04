@@ -158,6 +158,7 @@ type FormState = {
   brandId: number | null;
   /** "Made by" factory — Bought in only. */
   factoryId: number | null;
+  sampleFabricRequired: string;
   gender: Gender;
   categoryId: number | null;
   categoryCode: FineCategoryCode | string | null;
@@ -230,6 +231,7 @@ function buildInitialForm(style: Style | null | undefined): FormState {
       fabricId: null,
       brandId: null,
       factoryId: null,
+      sampleFabricRequired: '',
       gender: 'women',
       categoryId: null,
       categoryCode: null,
@@ -250,6 +252,8 @@ function buildInitialForm(style: Style | null | undefined): FormState {
     fabricId: style.fabricId ?? null,
     brandId: style.brandId ?? null,
     factoryId: style.factoryId ?? null,
+    sampleFabricRequired:
+      style.sampleFabricRequired == null ? '' : String(style.sampleFabricRequired),
     gender: toFormGender(style.gender),
     categoryId,
     categoryCode:
@@ -768,9 +772,10 @@ const StyleIntakeForm = forwardRef<StyleIntakeFormHandle, StyleIntakeFormProps>(
     const nameOk = inheritsIdentity || form.workingName.trim().length > 0;
     const brandOk = !isForBrand || form.brandId != null;
     const factoryOk = !isThirdParty || form.factoryId != null;
-    // A new design that will be sampled names its fabric.
+    // A new design that will be sampled names its fabric and the estimate per sample.
     const fabricRequired = !FACTORY_MODE && !isEdit && !isChinaImport && !skipsSampling;
-    const fabricOk = !fabricRequired || form.fabricId != null;
+    const fabricOk =
+      !fabricRequired || (form.fabricId != null && Number(form.sampleFabricRequired) > 0);
     const isValid =
       nameOk &&
       categoryOk &&
@@ -825,6 +830,9 @@ const StyleIntakeForm = forwardRef<StyleIntakeFormHandle, StyleIntakeFormProps>(
       const samplingBody: Record<string, unknown> = {
         ...base,
         fabricId: form.fabricId,
+        sampleFabricRequired: form.sampleFabricRequired
+          ? Number(form.sampleFabricRequired)
+          : null,
       };
 
       // Relive: send the old Style # — either the approved source's minted code
@@ -1300,6 +1308,30 @@ const StyleIntakeForm = forwardRef<StyleIntakeFormHandle, StyleIntakeFormProps>(
                     }}
                     onFabricCreated={(f) => onFabricsChanged([...fabrics, f])}
                   />
+                </div>
+                <div>
+                  <Label>
+                    {t('admin.styles.intake.sampleFabricRequired')}
+                    {fabricRequired ? ' *' : ''}
+                  </Label>
+                  <div className="relative">
+                    <Input
+                      type="number"
+                      min="0"
+                      step="0.01"
+                      inputMode="decimal"
+                      value={form.sampleFabricRequired}
+                      onChange={(e) => set('sampleFabricRequired', e.target.value)}
+                      placeholder={t('admin.styles.intake.sampleFabricRequiredHelp')}
+                      disabled={!selectedFabric}
+                    />
+                    <span
+                      className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-[12px] font-medium text-[var(--color-muted-foreground)]"
+                      aria-hidden
+                    >
+                      m
+                    </span>
+                  </div>
                 </div>
               </div>
             </IntakeCard>
