@@ -1152,8 +1152,14 @@ function KpiRow({
   });
 
   return (
-    // Left to right is a lot's path: planned, sewn, finished, shipped.
-    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
+    // Styles on the floor first, then left to right is a lot's path: planned, sewn, finished, shipped.
+    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-6">
+      <SummaryCard
+        label={t('admin.production.kpi.styles', { defaultValue: 'Styles in production' })}
+        // Guarded: an API deploy that lags the front end leaves `styles` out.
+        value={kpis?.styles != null ? kpis.styles.toLocaleString() : dash}
+        onClick={() => onTab('in_production')}
+      />
       <SummaryCard
         label={t('admin.production.kpi.pipeline', { defaultValue: 'In pipeline' })}
         value={kpis?.pipeline.units.toLocaleString() ?? dash}

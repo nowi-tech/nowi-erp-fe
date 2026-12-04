@@ -154,6 +154,8 @@ export interface ProductionKpis {
   /** Cutting, stitching and alteration. */
   sewing: { units: number; lots: number };
   finishing: { units: number; lots: number };
+  /** Distinct styles with a lot on the floor (cutting through finishing, or held from there). */
+  styles: number;
   /** Planning lots whose fabric check says short. */
   fabricShortLots: number;
   /** Net pieces entered per stage, and lots touched, on work dates inside the date window. */
