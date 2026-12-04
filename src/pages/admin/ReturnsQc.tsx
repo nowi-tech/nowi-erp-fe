@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { CheckCircle2, Inbox, Loader2, Minus, PauseCircle, Plus, Printer, XCircle } from 'lucide-react';
@@ -100,8 +100,15 @@ export default function ReturnsQc() {
   const target = (k: Kind) => (pending?.kind === k ? pending.entry : null);
 
   /** Whether a return still belongs on the open tab: it, or one of its sub-lots, has that status. */
-  const fitsTab = (f: AlterationEntry) =>
-    !statusFilter || f.status === statusFilter || f.subLots.some((l) => l.status === statusFilter);
+  // Read when the refresh lands: the user may have switched tabs meanwhile.
+  const tabRef = useRef(statusFilter);
+  useEffect(() => {
+    tabRef.current = statusFilter;
+  }, [statusFilter]);
+  const fitsTab = (f: AlterationEntry) => {
+    const tab = tabRef.current;
+    return !tab || f.status === tab || f.subLots.some((l) => l.status === tab);
+  };
 
   /** Runs the call, then refreshes only the return it touched and the tab counts. */
   const run = (p: Promise<unknown>, done: string, family: AlterationEntry | null) => {

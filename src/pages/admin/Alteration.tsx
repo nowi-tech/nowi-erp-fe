@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Plus, Send } from 'lucide-react';
@@ -114,7 +114,10 @@ export default function Alteration() {
   // Set by select-all, which can reach past the rows loaded so far.
   const [pickedAll, setPickedAll] = useState(false);
   const pickable = canWrite ? rows.filter((r) => r.status === 'received') : [];
+  // Bumped on every filter change, so a select-all still loading for the old filters is dropped.
+  const pickGen = useRef(0);
   useEffect(() => {
+    pickGen.current++;
     setPicked(new Map());
     setPickedAll(false);
   }, [fetchPage]);
@@ -145,9 +148,11 @@ export default function Alteration() {
       return setPicked(new Map());
     }
     setPickingAll(true);
+    const gen = pickGen.current;
     try {
       const all: AlterationEntry[] = [];
-      for (let skip = 0; skip < MAX_CHALLAN; skip += 200) {
+      // Held returns are dropped below; read on until a full challan or the end.
+      for (let skip = 0; all.length < MAX_CHALLAN; skip += 200) {
         const page = await listAlteration({
           status: 'received',
           search: debouncedSearch.trim() || undefined,
@@ -160,6 +165,7 @@ export default function Alteration() {
         all.push(...page.rows.filter((e) => e.status === 'received'));
         if (page.rows.length < 200) break;
       }
+      if (gen !== pickGen.current) return;
       setPicked(new Map(all.slice(0, MAX_CHALLAN).map((e) => [e.id, e])));
       setPickedAll(true);
       if (all.length >= MAX_CHALLAN)

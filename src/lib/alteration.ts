@@ -59,6 +59,7 @@ export function useReturnList(fetchPage: (skip: number) => Promise<ListAlteratio
     setLoading(true);
     setFailed(false);
     setMoreFailed(false);
+    setLoadingMore(false);
     setRefreshFailed(false);
     fetchPage(0)
       .then((r) => {
@@ -106,7 +107,9 @@ export function useReturnList(fetchPage: (skip: number) => Promise<ListAlteratio
       .catch(() => {
         if (reqRef.current === my) setMoreFailed(true);
       })
-      .finally(() => setLoadingMore(false));
+      .finally(() => {
+        if (reqRef.current === my) setLoadingMore(false);
+      });
   };
 
   /** Swap one row for its fresh copy, or drop it once it no longer fits the tab, so a scrolled list keeps its place. */

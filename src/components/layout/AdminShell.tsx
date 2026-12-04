@@ -227,6 +227,9 @@ function PageContext() {
   const page = ctx ? t(ctx.labelKey) : '';
   useEffect(() => {
     document.title = page ? `${page} · NOWI` : 'NOWI';
+    return () => {
+      document.title = 'NOWI';
+    };
   }, [page]);
   return (
     <nav
