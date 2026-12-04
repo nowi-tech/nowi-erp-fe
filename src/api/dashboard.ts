@@ -72,6 +72,8 @@ export interface DashboardStyleRow {
    *  cataloguing to be re-published). Drives the dashboard "Out of stock"
    *  badge. */
   outOfStock: boolean;
+  /** Why the style was put on hold (set while lifecycle = parked). */
+  parkedReason: string | null;
   /** Live marketplace listings (state=live) — channel + public URL. */
   liveListings: { channel: string; url: string | null }[];
   /** Prepared listings (state=draft) — channel + link, awaiting EasyEcom-done. */

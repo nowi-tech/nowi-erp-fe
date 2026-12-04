@@ -1414,6 +1414,30 @@ export default function StylesInFlightTable({
     actionsColumn,
   ];
 
+  const reasonColumn: QueueColumn<DashboardStyleRow> = {
+    key: 'reason',
+    header: t('dashboard.table.columns.reason', { defaultValue: 'Reason' }),
+    width: '220px',
+    cell: (row) =>
+      row.parkedReason ? (
+        <TruncText text={row.parkedReason} />
+      ) : (
+        <span className="text-[var(--color-muted-foreground)]">—</span>
+      ),
+  };
+
+  // On hold tab — Reason takes Status's place, which would read "On hold" on every row.
+  const parkedColumns: QueueColumn<DashboardStyleRow>[] = [
+    imgColumn,
+    styleNameColumn,
+    typeColumn,
+    collectionColumn,
+    colourColumn,
+    reasonColumn,
+    costColumn,
+    actionsColumn,
+  ];
+
   const columns =
     tab === 'cataloguing'
       ? cataloguingColumns
@@ -1421,7 +1445,9 @@ export default function StylesInFlightTable({
         ? liveColumns
         : tab === 'sampling'
           ? samplingColumns
-          : defaultColumns;
+          : tab === 'parked'
+            ? parkedColumns
+            : defaultColumns;
   const sumWidths = (cols: QueueColumn<DashboardStyleRow>[]) =>
     `calc(${cols.map((c) => c.width ?? '205px').join(' + ')})`;
 
