@@ -46,7 +46,6 @@ import {
   unparkStyle,
   updateLot,
   type TrimsStatus,
-  type BatchOrigin,
   type ProductionType,
   type BatchStatus,
   type CreateBatchBody,
@@ -192,10 +191,6 @@ export default function Production() {
     const s = searchParams.get('status') as BatchStatus | null;
     return s && statusOptions(tab, canSeeCancelled).includes(s) ? s : '';
   });
-  const [originFilter, setOriginFilter] = useState<BatchOrigin | ''>(() => {
-    const o = searchParams.get('origin');
-    return o === 'forecast' || o === 'style' ? o : '';
-  });
   const [typeFilter, setTypeFilter] = useState<ProductionType | ''>(() => {
     const v = searchParams.get('type');
     return !FACTORY_MODE && (v === 'low_moq' || v === 'bulk') ? v : '';
@@ -211,11 +206,12 @@ export default function Production() {
   useEffect(() => {
     const params = new URLSearchParams(searchParams);
     params.delete('q');
+    // Origin is no longer a filter; an old link's value must not linger in the URL.
+    params.delete('origin');
     const mirrored = {
       tab,
       parked: showParked ? '1' : '',
       status: statusFilter,
-      origin: originFilter,
       type: typeFilter,
       brand: brandFilter,
     };
@@ -230,7 +226,6 @@ export default function Production() {
     tab,
     showParked,
     statusFilter,
-    originFilter,
     typeFilter,
     brandFilter,
     searchParams,
@@ -289,7 +284,6 @@ export default function Production() {
   const filtersRef = useRef({
     tab,
     statusFilter,
-    originFilter,
     typeFilter,
     brandFilter,
     search: debouncedSearch,
@@ -299,7 +293,6 @@ export default function Production() {
   filtersRef.current = {
     tab,
     statusFilter,
-    originFilter,
     typeFilter,
     brandFilter,
     search: debouncedSearch,
@@ -324,7 +317,6 @@ export default function Production() {
       take: 1,
       tab: f.tab === 'to_start' ? undefined : f.tab,
       status: f.statusFilter || undefined,
-      origin: f.originFilter || undefined,
       productionType: f.typeFilter || undefined,
       brand: f.brandFilter || undefined,
       search: f.search || undefined,
@@ -362,7 +354,6 @@ export default function Production() {
       const res = await getBatches({
         tab,
         status: statusFilter || undefined,
-        origin: originFilter || undefined,
         productionType: typeFilter || undefined,
         brand: brandFilter || undefined,
         search: debouncedSearch || undefined,
@@ -379,7 +370,7 @@ export default function Production() {
         kpis: res.kpis,
       };
     },
-    [tab, showParked, debouncedSearch, statusFilter, originFilter, typeFilter, brandFilter, dateFrom, dateTo],
+    [tab, showParked, debouncedSearch, statusFilter, typeFilter, brandFilter, dateFrom, dateTo],
   );
 
   const reqRef = useRef(0);
@@ -770,27 +761,11 @@ export default function Production() {
         </h1>
 
         <div className="flex flex-wrap items-center gap-2">
-          {/* Origin + start-date filter BATCHES (status does too, but its chips
+          {/* Type, brand + entry-date filter BATCHES (status does too, but its chips
               sit beside the search box). Suggested is served by /inventory-health
               instead, so the rail would be inert there. */}
           {tab !== 'to_start' && (
             <FilterRail>
-            <select
-              value={originFilter}
-              onChange={(e) => setOriginFilter(e.target.value as BatchOrigin | '')}
-              className={RAIL_SELECT_CLASS}
-              aria-label={t('admin.production.filterOrigin', { defaultValue: 'Origin' })}
-            >
-              <option value="">
-                {t('admin.production.originAll', { defaultValue: 'Origin: All' })}
-              </option>
-              <option value="forecast">
-                {t('admin.production.originForecast', { defaultValue: 'From forecast' })}
-              </option>
-              <option value="style">
-                {t('admin.production.originStyle', { defaultValue: 'From style' })}
-              </option>
-            </select>
             {!FACTORY_MODE && (
             <select
               value={typeFilter}
