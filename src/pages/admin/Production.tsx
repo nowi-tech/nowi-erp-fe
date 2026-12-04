@@ -236,9 +236,7 @@ export default function Production() {
   batchesRef.current = batches;
   const [suggestions, setSuggestions] = useState<InventoryStyle[]>([]);
   const [kpis, setKpis] = useState<ProductionKpis | null>(null);
-  // Tab chips are FILTER-AWARE and the KPI cards are board-wide, so they cannot
-  // share state: `loadKpis` deliberately fetches unfiltered and would otherwise
-  // race the list response and overwrite the filtered counts with global ones.
+  // Cards and tab chips both follow the board's filters; the chips keep their own state.
   const [tabCounts, setTabCounts] = useState<ProductionKpis['tabCounts'] | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
@@ -305,9 +303,8 @@ export default function Production() {
     // Board-level figures live on the batches endpoint; `take: 1` because we
     // only want the KPI block, not another page of rows.
     //
-    // The active filters go with it so the TAB COUNTS come back scoped to what
-    // the board is showing. The cards are unaffected — the server computes them
-    // board-wide and ignores the query — so one call serves both. Mutations
+    // The active filters go with it so the cards and tab counts come back scoped
+    // to what the board is showing, so one call serves both. Mutations
     // refresh through here without reloading the list (which would blink it),
     // and before this carried the filters they left the chips on pre-mutation
     // numbers.
