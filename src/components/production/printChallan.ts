@@ -88,9 +88,13 @@ export function printChallan(d: ProductionDispatch): void {
   openPrint(html);
 }
 
-/** Opens `html` in a popup, prints it, and closes the popup after the dialog. */
-function openPrint(html: string): void {
-  const w = window.open('', '_blank', 'width=800,height=900');
+/** A blank print popup. Open it in the click itself: browsers block one opened after an await. */
+export function openPrintWindow(): Window | null {
+  return window.open('', '_blank', 'width=800,height=900');
+}
+
+/** Writes `html` into the popup, prints it, and closes the popup after the dialog. */
+function openPrint(html: string, w: Window | null = openPrintWindow()): void {
   if (!w) return; // popup blocked — nothing to do
   w.document.write(html);
   w.document.close();
@@ -115,7 +119,7 @@ function openPrint(html: string): void {
 }
 
 /** The warehouse → production handover challan (RH-…), one line per size of each return. */
-export function printReturnHandover(h: ReturnHandover): void {
+export function printReturnHandover(h: ReturnHandover, w?: Window | null): void {
   let n = 0;
   const rows = h.entries
     .flatMap((e) =>
@@ -156,5 +160,7 @@ export function printReturnHandover(h: ReturnHandover): void {
     </table>
     ${h.notes ? `<div class="notes">Notes: ${esc(h.notes)}</div>` : ''}
     <div class="sign"><div>Sent by</div><div>Received by</div></div>
-  </body></html>`);
+  </body></html>`,
+    w ?? openPrintWindow(),
+  );
 }

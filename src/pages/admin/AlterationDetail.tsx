@@ -4,7 +4,7 @@ import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, Printer } from 'lucide-react';
 import { useToast } from '@/components/ui/toast';
 import { apiErrorMessage } from '@/api/apiClient';
-import { printReturnHandover } from '@/components/production/printChallan';
+import { openPrintWindow, printReturnHandover } from '@/components/production/printChallan';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Badge } from '@/components/ui/badge';
@@ -162,12 +162,18 @@ export default function AlterationDetail() {
   };
 
   const printHandover = (id: number) => {
+    const w = openPrintWindow();
+    if (!w) {
+      toast.show(t('admin.alteration.popupBlocked', { defaultValue: 'Allow pop-ups for this site to print.' }), 'error');
+      return;
+    }
     setPrinting(true);
     getHandover(id)
-      .then(printReturnHandover)
-      .catch((err) =>
-        toast.show(apiErrorMessage(err) ?? t('admin.alteration.printFailed', { defaultValue: "Couldn't load the challan." }), 'error'),
-      )
+      .then((h) => printReturnHandover(h, w))
+      .catch((err) => {
+        w.close();
+        toast.show(apiErrorMessage(err) ?? t('admin.alteration.printFailed', { defaultValue: "Couldn't load the challan." }), 'error');
+      })
       .finally(() => setPrinting(false));
   };
 

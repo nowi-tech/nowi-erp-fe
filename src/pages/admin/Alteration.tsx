@@ -80,7 +80,7 @@ export default function Alteration() {
     return c && ALTERATION_CHANNELS.includes(c) ? c : '';
   });
 
-  // ?q= only seeds the search on arrival; ?tab= is from the old tabbed page.
+  // ?q= only seeds the search on arrival; a stray ?tab= is dropped.
   useEffect(() => {
     const params = new URLSearchParams(searchParams);
     params.delete('q');
@@ -111,15 +111,15 @@ export default function Alteration() {
   // ── picked for the handover challan, kept by id so select-all can reach rows not loaded yet ─
   const [picked, setPicked] = useState<Map<number, AlterationEntry>>(new Map());
   const [pickingAll, setPickingAll] = useState(false);
-  // Set by select-all, which can reach past the rows loaded so far.
-  const [pickedAll, setPickedAll] = useState(false);
+  // How many select-all picked; it can reach past the rows loaded so far. 0 = not used.
+  const [pickedAll, setPickedAll] = useState(0);
   const pickable = canWrite ? rows.filter((r) => r.status === 'received') : [];
   // Bumped on every filter change, so a select-all still loading for the old filters is dropped.
   const pickGen = useRef(0);
   useEffect(() => {
     pickGen.current++;
     setPicked(new Map());
-    setPickedAll(false);
+    setPickedAll(0);
   }, [fetchPage]);
   // A reload can show a picked return already sent or changed: let it go.
   useEffect(() => {
@@ -132,7 +132,7 @@ export default function Alteration() {
     });
   }, [rows]);
   const toggle = (e: AlterationEntry) => {
-    setPickedAll(false);
+    setPickedAll(0);
     setPicked((prev) => {
       const next = new Map(prev);
       if (next.has(e.id)) next.delete(e.id);
@@ -140,11 +140,11 @@ export default function Alteration() {
       return next;
     });
   };
-  const allPicked = pickedAll || (!list.hasMore && pickable.length > 0 && pickable.every((r) => picked.has(r.id)));
+  const allPicked = (pickedAll > 0 && picked.size === pickedAll) || (!list.hasMore && pickable.length > 0 && pickable.every((r) => picked.has(r.id)));
   /** Every received return under the current search and filters, up to one challan's 500. */
   const pickAll = async () => {
     if (allPicked) {
-      setPickedAll(false);
+      setPickedAll(0);
       return setPicked(new Map());
     }
     setPickingAll(true);
@@ -166,8 +166,9 @@ export default function Alteration() {
         if (page.rows.length < 200) break;
       }
       if (gen !== pickGen.current) return;
-      setPicked(new Map(all.slice(0, MAX_CHALLAN).map((e) => [e.id, e])));
-      setPickedAll(true);
+      const picks = new Map(all.slice(0, MAX_CHALLAN).map((e) => [e.id, e]));
+      setPicked(picks);
+      setPickedAll(picks.size);
       if (all.length >= MAX_CHALLAN)
         toast.show(
           t('admin.alteration.pickCapped', { defaultValue: 'Picked the first {{n}}. One challan holds {{n}} returns.', n: MAX_CHALLAN }),
@@ -232,6 +233,11 @@ export default function Alteration() {
       toast.show(done);
       if (one) {
         const e = after as AlterationEntry;
+        if (e.status !== 'received' && picked.has(e.id)) {
+          const next = new Map(picked);
+          next.delete(e.id);
+          setPicked(next);
+        }
         list.update(e, !statusFilter || tabOf(e) === statusFilter);
         list.refreshCounts();
       } else {
@@ -371,7 +377,7 @@ export default function Alteration() {
             {t('admin.production.resume.cta', { defaultValue: 'Resume' })}
           </Button>
         )}
-        <MoreMenu items={menu} />
+        <MoreMenu items={menu.map((it) => ({ ...it, disabled: busy }))} />
       </div>
     );
   };
@@ -536,7 +542,7 @@ export default function Alteration() {
             .then((h) => {
               setPending(null);
               setPicked(new Map());
-              setPickedAll(false);
+              setPickedAll(0);
               list.load();
               // A Print button on the toast, so the challan can go out with the pieces.
               sonnerToast.success(t('admin.alteration.handover.createdNo', { defaultValue: '{{no}} created.', no: h.handoverNo }), {

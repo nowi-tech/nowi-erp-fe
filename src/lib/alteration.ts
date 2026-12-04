@@ -35,10 +35,7 @@ export function useAlterationLabels() {
   return { statusLabel, sourceLabel, channelLabel };
 }
 
-/**
- * A scroll-loaded list of returns, reloaded whenever `fetchPage` changes.
- * Tracks the server offset apart from the rows, so de-duplicated rows can't end the list early.
- */
+/** A scroll-loaded list of returns, reloaded whenever `fetchPage` changes. */
 export function useReturnList(fetchPage: (skip: number) => Promise<ListAlterationResponse>, pageSize: number) {
   const [rows, setRows] = useState<AlterationEntry[]>([]);
   const [total, setTotal] = useState(0);
@@ -57,6 +54,7 @@ export function useReturnList(fetchPage: (skip: number) => Promise<ListAlteratio
   const load = useCallback(() => {
     const my = ++reqRef.current;
     setLoading(true);
+    if (shownFor.current !== fetchPage) setRows([]);
     setFailed(false);
     setMoreFailed(false);
     setLoadingMore(false);
@@ -123,8 +121,11 @@ export function useReturnList(fetchPage: (skip: number) => Promise<ListAlteratio
 
   /** Tab counts after a change, without touching the rows. */
   const refreshCounts = useCallback(() => {
+    const my = reqRef.current;
     fetchPage(0)
-      .then((r) => setCounts(r.counts))
+      .then((r) => {
+        if (reqRef.current === my) setCounts(r.counts);
+      })
       .catch(() => undefined); // ponytail: stale counts until the next load; the rows are already right
   }, [fetchPage]);
 

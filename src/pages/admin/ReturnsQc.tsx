@@ -111,11 +111,11 @@ export default function ReturnsQc() {
   };
 
   /** Runs the call, then refreshes only the return it touched and the tab counts. */
-  const run = (p: Promise<unknown>, done: string, family: AlterationEntry | null) => {
+  const run = <T,>(p: Promise<T>, done: string | ((result: T) => string), family: AlterationEntry | null) => {
     setBusy(true);
-    p.then(() => {
+    p.then((result) => {
       setPending(null);
-      toast.show(done);
+      toast.show(typeof done === 'function' ? done(result) : done);
       if (family) {
         getAlteration(family.id)
           .then(({ entry }) => {
@@ -188,7 +188,7 @@ export default function ReturnsQc() {
     return (
       <div className="flex shrink-0 items-center justify-end gap-1.5" onClick={(ev) => ev.stopPropagation()}>
         {main}
-        <MoreMenu items={more} />
+        <MoreMenu items={more.map((it) => ({ ...it, disabled: busy }))} />
       </div>
     );
   };
@@ -546,7 +546,7 @@ export default function ReturnsQc() {
           if (e) {
             run(
               dispatchReturn(e.id, body),
-              t('admin.alteration.dispatchedToast', { defaultValue: '{{no}} sent to the warehouse.', no: e.entryNo }),
+              (c) => t('admin.alteration.dispatchedToast', { defaultValue: '{{no}} sent to the warehouse.', no: c.challanNo }),
               pending!.family,
             );
           }

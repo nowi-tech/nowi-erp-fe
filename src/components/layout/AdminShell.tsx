@@ -16,7 +16,7 @@ import { useLogoutConfirm } from '@/components/auth/useLogoutConfirm';
 import LanguageToggle from '@/components/LanguageToggle';
 import Logo from '@/components/Logo';
 import { cn } from '@/lib/utils';
-import { INSTANCES } from '@/lib/instance';
+import { APP_NAME, INSTANCES } from '@/lib/instance';
 import { NAV_SECTIONS, isNavItemHidden, type NavItem, type NavSection } from './nav';
 import { userAllRoles } from '@/lib/userRoles';
 import { RailTooltip, SectionFlyout } from '@/components/ui/sidebar-tooltip';
@@ -226,9 +226,9 @@ function PageContext() {
   const section = ctx ? t(ctx.sectionKey) : '';
   const page = ctx ? t(ctx.labelKey) : '';
   useEffect(() => {
-    document.title = page ? `${page} · NOWI` : 'NOWI';
+    document.title = page ? `${page} · ${APP_NAME}` : APP_NAME;
     return () => {
-      document.title = 'NOWI';
+      document.title = APP_NAME;
     };
   }, [page]);
   return (
