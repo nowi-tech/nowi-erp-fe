@@ -20,6 +20,7 @@ import {
   hasAnyRole,
   hasRole,
   ALTERATION_READ_ROLES,
+  RETURNS_QC_READ_ROLES,
   DESIGN_SUBMIT_ROLES,
   DISPATCH_VIEW_ROLES,
   FABRIC_VIEW_ROLES,
@@ -45,6 +46,7 @@ const Production = lazy(() => import('./pages/admin/Production'));
 const ProductionLotDetail = lazy(() => import('./pages/admin/ProductionLotDetail'));
 const Alteration = lazy(() => import('./pages/admin/Alteration'));
 const AlterationDetail = lazy(() => import('./pages/admin/AlterationDetail'));
+const ReturnsQc = lazy(() => import('./pages/admin/ReturnsQc'));
 const StitchingHome = lazy(() => import('./pages/stitching/StitchingHome'));
 const StitchingReceiveLot = lazy(
   () => import('./pages/stitching/StitchingReceiveLot'),
@@ -342,6 +344,16 @@ function App() {
                   <ProtectedRoute allowedRoles={[...ALTERATION_READ_ROLES]}>
                     <S>
                       <Alteration />
+                    </S>
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="returns-qc"
+                element={
+                  <ProtectedRoute allowedRoles={[...RETURNS_QC_READ_ROLES]}>
+                    <S>
+                      <ReturnsQc />
                     </S>
                   </ProtectedRoute>
                 }

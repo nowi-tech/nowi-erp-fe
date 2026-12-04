@@ -243,6 +243,9 @@ export const ALTERATION_WRITE_ROLES: readonly UserRole[] = [
   'warehouse_manager',
 ];
 export const ALTERATION_READ_ROLES: readonly UserRole[] = [...ALTERATION_WRITE_ROLES, 'viewer'];
+/** Returns QC (accept handover, QC, alteration, dispatch) — mirrors the BE `RETURNS_QC_ROLES`. */
+export const RETURNS_QC_ROLES: readonly UserRole[] = PRODUCTION_WRITE_ROLES;
+export const RETURNS_QC_READ_ROLES: readonly UserRole[] = [...RETURNS_QC_ROLES, 'viewer'];
 
 /**
  * Who may READ the production board itself — the read set plus the fabric desk,

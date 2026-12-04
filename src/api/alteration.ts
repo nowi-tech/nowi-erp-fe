@@ -2,7 +2,16 @@ import { apiClient } from './apiClient';
 import type { CreateBatchBody } from './production';
 import type { DispatchStatus, ProductionDispatch } from './productionDispatch';
 
-export type AlterationStatus = 'received' | 'in_alteration' | 'on_hold' | 'completed' | 'cancelled';
+export type AlterationStatus =
+  | 'received'
+  | 'sent'
+  | 'awaiting_qc'
+  | 'split'
+  | 'in_alteration'
+  | 'on_hold'
+  | 'completed'
+  | 'cancelled';
+export type HandoverStatus = 'sent' | 'accepted' | 'cancelled';
 export type AlterationSource = 'customer_return' | 'rto' | 'warehouse' | 'production' | 'other';
 export type AlterationChannel = 'myntra' | 'flipkart' | 'shopify' | 'wishlink';
 
@@ -21,6 +30,11 @@ export interface AlterationEntry {
   id: number;
   entryNo: string;
   status: AlterationStatus;
+  /** Set on a sub-lot. */
+  parent: { id: number; entryNo: string } | null;
+  handover: { id: number; handoverNo: string; status: HandoverStatus; acceptedAt: string | null } | null;
+  /** Every sub-lot, finished ones included; empty until QC. */
+  subLots: AlterationEntry[];
   source: AlterationSource;
   channel: AlterationChannel | null;
   sourceRef: string | null;
@@ -80,6 +94,8 @@ export interface AlterationSourceFields {
 }
 
 export function listAlteration(params: {
+  /** qc: only returns production accepted, each with its sub-lots. */
+  view?: 'intake' | 'qc';
   status?: AlterationStatus;
   source?: AlterationSource;
   channel?: AlterationChannel;
@@ -153,6 +169,46 @@ export function cancelAlteration(id: number): Promise<AlterationEntry> {
   return apiClient.post<AlterationEntry>(`/api/alteration/${id}/cancel`).then((r) => r.data);
 }
 
+export interface ReturnHandover {
+  id: number;
+  handoverNo: string;
+  status: HandoverStatus;
+  notes: string | null;
+  createdAt: string;
+  createdBy: { id: number; name: string };
+  acceptedAt: string | null;
+  acceptedBy: { id: number; name: string } | null;
+  entries: {
+    id: number;
+    entryNo: string;
+    styleRef: string | null;
+    brandName: string | null;
+    qty: number;
+    sizes: { sku: string; size: string; qty: number }[];
+  }[];
+  qty: number;
+}
+
+export function listHandovers(status?: HandoverStatus): Promise<ReturnHandover[]> {
+  return apiClient.get<ReturnHandover[]>('/api/alteration/handovers', { params: { status } }).then((r) => r.data);
+}
+
+export function getHandover(id: number): Promise<ReturnHandover> {
+  return apiClient.get<ReturnHandover>(`/api/alteration/handovers/${id}`).then((r) => r.data);
+}
+
+export function createHandover(body: { entryIds: number[]; notes?: string }): Promise<ReturnHandover> {
+  return apiClient.post<ReturnHandover>('/api/alteration/handovers', body).then((r) => r.data);
+}
+
+export function acceptHandover(id: number): Promise<ReturnHandover> {
+  return apiClient.post<ReturnHandover>(`/api/alteration/handovers/${id}/accept`).then((r) => r.data);
+}
+
+export function cancelHandover(id: number): Promise<ReturnHandover> {
+  return apiClient.post<ReturnHandover>(`/api/alteration/handovers/${id}/cancel`).then((r) => r.data);
+}
+
 export interface AlterationTimelineEntry {
   id: number;
   at: string;
@@ -166,6 +222,10 @@ export interface AlterationTimelineEntry {
   qtyOut: number | null;
   qtyScrapped: number | null;
   reason: string | null;
+  /** On the handover steps. */
+  handoverNo: string | null;
+  /** On a sub-lot's first step: the return QC split it from. */
+  parentEntryNo: string | null;
 }
 
 export function getAlteration(

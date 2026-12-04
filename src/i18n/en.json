@@ -364,6 +364,7 @@
         "administration": "Administration"
       },
       "alteration": "Returns",
+      "returnsQc": "QC",
       "production": "Production",
       "productionPipeline": "Production",
       "grn": "GRN",

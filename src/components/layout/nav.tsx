@@ -17,10 +17,12 @@ import {
   ShoppingCart,
   Database,
   Undo2,
+  ClipboardCheck,
   FileText,
 } from 'lucide-react';
 import {
   ALTERATION_READ_ROLES,
+  RETURNS_QC_READ_ROLES,
   DISPATCH_VIEW_ROLES,
   PRODUCTION_BOARD_READ_ROLES,
   PRODUCTION_READ_ROLES,
@@ -140,6 +142,7 @@ export const NAV_SECTIONS: NavSection[] = [
     titleKey: 'admin.nav.sections.returns',
     items: [
       { to: '/admin/returns', icon: <Undo2 size={18} />, labelKey: 'admin.nav.alteration', roles: [...ALTERATION_READ_ROLES] },
+      { to: '/admin/returns-qc', icon: <ClipboardCheck size={18} />, labelKey: 'admin.nav.returnsQc', roles: [...RETURNS_QC_READ_ROLES] },
     ],
   },
   {
