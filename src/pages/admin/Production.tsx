@@ -325,7 +325,7 @@ export default function Production() {
             ...entryWindow(f.from, f.to),
           },
     );
-    if (kpiReqRef.current !== my) return; // a newer count request was sent since
+    if (kpiReqRef.current !== my || !res.kpis) return; // a newer count request was sent since
     setKpis(res.kpis);
     setTabCounts(res.kpis.tabCounts);
   }, []);
@@ -396,7 +396,7 @@ export default function Production() {
       setTotal(d.total);
       if (d.kpis && kpiReqRef.current === kpiTicket) {
         setKpis(d.kpis);
-        setTabCounts(d.kpis.tabCounts); // only the LIST response carries filtered counts
+        setTabCounts(d.kpis.tabCounts);
       }
     } catch {
       if (reqRef.current === my) setError(true);

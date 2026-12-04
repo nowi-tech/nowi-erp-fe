@@ -200,7 +200,8 @@ export interface ProductionKpis {
 export interface ListBatchesResponse {
   rows: ProductionBatch[];
   total: number;
-  kpis: ProductionKpis;
+  /** First page only (`skip` 0). */
+  kpis?: ProductionKpis;
 }
 
 /** Board tabs. `to_start` (Suggested) is served by GET /inventory-health — no
@@ -210,7 +211,6 @@ export type ProductionTab = 'planning' | 'in_production' | 'completed';
 export interface ListBatchesParams {
   tab?: ProductionTab;
   status?: BatchStatus;
-  origin?: BatchOrigin;
   productionType?: ProductionType;
   /** `own` = Nowi's own batches (no brand) · a brand id as a string = that label. */
   brand?: string;
@@ -228,7 +228,6 @@ export function getBatches(params: ListBatchesParams = {}): Promise<ListBatchesR
   const q: Record<string, string> = {};
   if (params.tab) q.tab = params.tab;
   if (params.status) q.status = params.status;
-  if (params.origin) q.origin = params.origin;
   if (params.productionType) q.productionType = params.productionType;
   if (params.brand) q.brand = params.brand;
   if (params.search) q.search = params.search;
