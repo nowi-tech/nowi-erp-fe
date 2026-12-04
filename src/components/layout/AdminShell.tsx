@@ -124,12 +124,12 @@ function NavBody({
     >
       {sections.map((section) => {
         const isGroupCollapsed = !collapsed && collapsedGroups.has(section.id);
-        const sectionLabel = t(section.titleKey);
+        const sectionLabel = section.titleKey ? t(section.titleKey) : '';
         return (
           <div key={section.id} className="pb-1">
             {/* Section header — a toggle-button in expanded mode; a hover
                 flyout trigger in icon-rail mode (collapsed). */}
-            {!collapsed ? (
+            {!section.titleKey ? null : !collapsed ? (
               <button
                 type="button"
                 onClick={() => onToggleGroup(section.id)}
@@ -189,11 +189,11 @@ function NavBody({
  * breadcrumb. The header shows page *context* — the sidebar owns the links —
  * so this is a read-only lookup over the same NAV_SECTIONS source of truth.
  */
-function usePageContext(): { sectionKey: string; labelKey: string } | null {
+function usePageContext(): { sectionKey?: string; labelKey: string } | null {
   const location = useLocation();
   return useMemo(() => {
     const path = location.pathname;
-    let best: { sectionKey: string; labelKey: string; len: number } | null =
+    let best: { sectionKey?: string; labelKey: string; len: number } | null =
       null;
     for (const section of NAV_SECTIONS) {
       for (const item of section.items) {
@@ -223,7 +223,7 @@ function usePageContext(): { sectionKey: string; labelKey: string } | null {
 function PageContext() {
   const { t } = useTranslation();
   const ctx = usePageContext();
-  const section = ctx ? t(ctx.sectionKey) : '';
+  const section = ctx?.sectionKey ? t(ctx.sectionKey) : '';
   const page = ctx ? t(ctx.labelKey) : '';
   useEffect(() => {
     document.title = page ? `${page} · ${APP_NAME}` : APP_NAME;
@@ -239,7 +239,7 @@ function PageContext() {
       {ctx ? (
         <>
           {/* A page named like its section shows once. */}
-          {section !== page && (
+          {section && section !== page && (
             <>
               <span className="text-[var(--color-header-crumb)] truncate">{section}</span>
               <span aria-hidden className="text-[var(--color-header-crumb)]">

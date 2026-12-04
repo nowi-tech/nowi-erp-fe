@@ -41,8 +41,8 @@ export interface NavItem {
 export interface NavSection {
   /** Stable id — used as the i18n key and the collapse-state key. */
   id: string;
-  /** i18n key for the small uppercase section header. */
-  titleKey: string;
+  /** i18n key for the small uppercase section header; omit for a headerless, uncollapsible group. */
+  titleKey?: string;
   items: NavItem[];
 }
 
@@ -73,6 +73,12 @@ const PD_ROLES: UserRole[] = [
 ];
 
 export const NAV_SECTIONS: NavSection[] = [
+  {
+    id: 'inventoryHealth',
+    items: [
+      { to: '/admin/analytics/inventory-health', icon: <HeartPulse size={18} />, labelKey: 'admin.nav.inventoryHealth', roles: [...PRODUCTION_READ_ROLES] },
+    ],
+  },
   {
     id: 'productDevelopment',
     titleKey: 'admin.nav.sections.productDevelopment',
@@ -114,10 +120,6 @@ export const NAV_SECTIONS: NavSection[] = [
     id: 'analytics',
     titleKey: 'admin.nav.sections.analytics',
     items: [
-      // Inventory Health leads the section (the priority screen). Note the mobile
-      // bottom nav shows only the first 4 role-visible items across ALL sections,
-      // so everything from Production KPIs down already lives in "More".
-      { to: '/admin/analytics/inventory-health', icon: <HeartPulse size={18} />, labelKey: 'admin.nav.inventoryHealth', roles: [...PRODUCTION_READ_ROLES] },
       // Hidden from the nav on request; the /admin/production-kpis route stays live for direct URLs.
       // ponytail: empty roles = hidden from all (roles.some(...) is false).
       { to: '/admin/production-kpis', icon: <BarChart3 size={18} />, labelKey: 'admin.nav.productionKpis', roles: [] },
