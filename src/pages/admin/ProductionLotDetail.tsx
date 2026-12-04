@@ -23,7 +23,7 @@ import {
 import {
   hasLeftFloor,
   IN_PRODUCTION_STATUSES,
-  pendingAt,
+  owedAt,
   productionTypeLabel,
   statusLabel,
 } from '@/lib/production';
@@ -214,7 +214,7 @@ export default function ProductionLotDetail() {
   const pastFloor = hasLeftFloor(lot.status);
   // A closed lot owes nothing, even where a stage figure was never typed in.
   const owed = (stage: 'cutting' | 'stitching' | 'finishing', s: BatchSizeLine) =>
-    pastFloor ? 0 : pendingAt[stage](s);
+    pastFloor ? 0 : owedAt(lot, stage)(s);
   const owedTotal = (stage: 'cutting' | 'stitching' | 'finishing') =>
     lot.sizes.reduce((n, s) => n + owed(stage, s), 0);
 
@@ -282,6 +282,9 @@ export default function ProductionLotDetail() {
           </span>
         )}
         <Badge variant="outline">{statusLabel(t, lot.status)}</Badge>
+        {lot.isRelabel && (
+          <Badge variant="secondary">{t('admin.production.relabel', { defaultValue: 'Relabeling' })}</Badge>
+        )}
         {/* Sub-lots link both ways: the rest of this lot, or where this one came from. */}
         {[
           ...(lot.parentBatch
@@ -325,16 +328,19 @@ export default function ProductionLotDetail() {
                   <th className="py-2 pr-3 text-right font-semibold">
                     {t('admin.production.lot.planned', { defaultValue: 'Planned' })}
                   </th>
-                  <th className="py-2 pr-3 text-right font-semibold">
-                    {t('admin.production.lot.cut', { defaultValue: 'Cut' })}
-                  </th>
-
-                  <th className="py-2 pr-3 text-right font-semibold">
-                    {t('admin.production.lot.stitched', { defaultValue: 'Stitched' })}
-                  </th>
-                  <th className="py-2 pr-3 text-right font-semibold">
-                    {t('admin.production.lot.inAlteration', { defaultValue: 'In alteration' })}
-                  </th>
+                  {!lot.isRelabel && (
+                    <>
+                      <th className="py-2 pr-3 text-right font-semibold">
+                        {t('admin.production.lot.cut', { defaultValue: 'Cut' })}
+                      </th>
+                      <th className="py-2 pr-3 text-right font-semibold">
+                        {t('admin.production.lot.stitched', { defaultValue: 'Stitched' })}
+                      </th>
+                      <th className="py-2 pr-3 text-right font-semibold">
+                        {t('admin.production.lot.inAlteration', { defaultValue: 'In alteration' })}
+                      </th>
+                    </>
+                  )}
                   <th className="py-2 pr-3 text-right font-semibold">
                     {pastFloor
                       ? t('admin.production.lot.finished', { defaultValue: 'Finished' })
@@ -353,16 +359,19 @@ export default function ProductionLotDetail() {
                   <tr key={s.sku} className="border-b border-[var(--color-border)]/60">
                     <td className="py-2 pr-3 font-semibold">{s.size}</td>
                     <td className="py-2 pr-3 text-right">{s.qtyPlanned}</td>
-                    <td className="py-2 pr-3 text-right">
-                      {cell('cutting', s.qtyCut, owed('cutting', s))}
-                    </td>
-
-                    <td className="py-2 pr-3 text-right">
-                      {cell('stitching', s.qtyStitched, owed('stitching', s))}
-                    </td>
-                    <td className="py-2 pr-3 text-right text-[var(--color-muted-foreground)]">
-                      {stageCell('alteration', s.qtyAltered)}
-                    </td>
+                    {!lot.isRelabel && (
+                      <>
+                        <td className="py-2 pr-3 text-right">
+                          {cell('cutting', s.qtyCut, owed('cutting', s))}
+                        </td>
+                        <td className="py-2 pr-3 text-right">
+                          {cell('stitching', s.qtyStitched, owed('stitching', s))}
+                        </td>
+                        <td className="py-2 pr-3 text-right text-[var(--color-muted-foreground)]">
+                          {stageCell('alteration', s.qtyAltered)}
+                        </td>
+                      </>
+                    )}
                     <td
                       className={`py-2 pr-3 text-right font-semibold ${
                         s.qtyFinished > 0
@@ -385,15 +394,19 @@ export default function ProductionLotDetail() {
                     {t('admin.production.lot.total', { defaultValue: 'Total' })}
                   </td>
                   <td className="py-2 pr-3 text-right">{totals.planned}</td>
-                  <td className="py-2 pr-3 text-right">
-                    {cell('cutting', totals.cut, owedTotal('cutting'))}
-                  </td>
-                  <td className="py-2 pr-3 text-right">
-                    {cell('stitching', totals.stitched, owedTotal('stitching'))}
-                  </td>
-                  <td className="py-2 pr-3 text-right text-[var(--color-muted-foreground)]">
-                    {stageCell('alteration', totals.altered)}
-                  </td>
+                  {!lot.isRelabel && (
+                    <>
+                      <td className="py-2 pr-3 text-right">
+                        {cell('cutting', totals.cut, owedTotal('cutting'))}
+                      </td>
+                      <td className="py-2 pr-3 text-right">
+                        {cell('stitching', totals.stitched, owedTotal('stitching'))}
+                      </td>
+                      <td className="py-2 pr-3 text-right text-[var(--color-muted-foreground)]">
+                        {stageCell('alteration', totals.altered)}
+                      </td>
+                    </>
+                  )}
                   <td
                     className={`py-2 pr-3 text-right ${
                       totals.finished > 0

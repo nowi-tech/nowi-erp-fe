@@ -87,6 +87,8 @@ export default function EditLotDialog({
   const base = fresh ?? lot;
 
   const held = base.status === 'on_hold';
+  // A relabel lot is never cut, stitched, altered or scrapped.
+  const shown = base.isRelabel ? STAGES.filter((m) => m.stage === 'finishing') : STAGES;
   const valueOf = (s: BatchSizeLine, m: (typeof STAGES)[number]) => stages[s.sku]?.[m.stage] ?? s[m.field];
   const draft: BatchSizeLine[] = base.sizes.map((s) => ({
     ...s,
@@ -274,8 +276,8 @@ export default function EditLotDialog({
     setStages((p) => {
       const n = Math.max(0, Number.parseInt(raw, 10) || 0);
       const row = { ...p[sku], [stage]: n };
-      // Finished pieces were cut and stitched, so neither may trail finished.
-      if (stage === 'finishing') {
+      // Finished pieces were cut and stitched, so neither may trail finished — except on a relabel lot.
+      if (stage === 'finishing' && !base.isRelabel) {
         row.cutting = Math.max(row.cutting, n);
         row.stitching = Math.max(row.stitching, n);
       }
@@ -328,7 +330,7 @@ export default function EditLotDialog({
               className={selectClass}
             >
               {held && <option value={base.status}>{label(base.status)}</option>}
-              {FLOOR_STAGES.map((st) => (
+              {(base.isRelabel ? (['finishing'] as const) : FLOOR_STAGES).map((st) => (
                 <option key={st} value={st}>
                   {label(st)}
                 </option>
@@ -362,7 +364,7 @@ export default function EditLotDialog({
                 <th className="py-2 pr-3 text-left font-semibold">
                   {t('admin.production.lot.planned', { defaultValue: 'Planned' })}
                 </th>
-                {STAGES.map((m) => (
+                {shown.map((m) => (
                   <th key={m.stage} className="py-2 pr-3 text-left font-semibold">
                     {t(`admin.production.lot.${m.key}`, { defaultValue: m.text })}
                   </th>
@@ -392,7 +394,7 @@ export default function EditLotDialog({
                       })}
                     />
                   </td>
-                  {STAGES.map((m) => (
+                  {shown.map((m) => (
                     <td key={m.stage} className="py-2 pr-3">
                       <Input
                         type="number"

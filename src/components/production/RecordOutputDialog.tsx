@@ -34,7 +34,7 @@ export default function RecordOutputDialog({
     const seeded: Record<string, number> = {};
     // What finishing recorded is the output; only a lot with no stage history falls back to the plan.
     for (const s of batch.sizes) {
-      seeded[s.sku] = s.qtyProduced ?? (s.qtyCut > 0 ? s.qtyFinished : s.qtyPlanned);
+      seeded[s.sku] = s.qtyProduced ?? (s.qtyCut > 0 || batch.isRelabel ? s.qtyFinished : s.qtyPlanned);
     }
     setProduced(seeded);
     setToSub({});
@@ -51,12 +51,14 @@ export default function RecordOutputDialog({
 
   if (!batch) return null;
 
-  // Cut but not completed — same maths as the server's splitRemainder.
+  // Cut (relabel: relabeled) but not completed — same maths as the server's splitRemainder.
   const remaining = (sku: string) => {
     const s = batch.sizes.find((z) => z.sku === sku)!;
-    return Math.max(0, s.qtyCut - s.qtyScrapped - (produced[sku] ?? 0));
+    return Math.max(0, (batch.isRelabel ? s.qtyFinished : s.qtyCut) - s.qtyScrapped - (produced[sku] ?? 0));
   };
-  const movingFor = (sku: string) => Math.min(remaining(sku), toSub[sku] ?? remaining(sku));
+  // A relabel lot never splits: what wasn't made is written off.
+  const movingFor = (sku: string) =>
+    batch.isRelabel ? 0 : Math.min(remaining(sku), toSub[sku] ?? remaining(sku));
   const moving = batch.sizes.reduce((n, s) => n + movingFor(s.sku), 0);
   const writtenOff = batch.sizes.reduce((n, s) => n + remaining(s.sku) - movingFor(s.sku), 0);
   // Moving pieces aren't short; written-off ones are.
@@ -120,7 +122,7 @@ export default function RecordOutputDialog({
                 batch.sizes.map((s) => ({
                   sku: s.sku,
                   qtyProduced: produced[s.sku] ?? 0,
-                  ...(remaining(s.sku) > 0 ? { qtyToSubLot: movingFor(s.sku) } : {}),
+                  ...(!batch.isRelabel && remaining(s.sku) > 0 ? { qtyToSubLot: movingFor(s.sku) } : {}),
                 })),
                 short ? reason.trim() || undefined : undefined,
               )
@@ -186,7 +188,7 @@ export default function RecordOutputDialog({
                     />
                   </td>
                   <td className="py-2 pr-3">
-                    {remaining(s.sku) > 0 ? (
+                    {!batch.isRelabel && remaining(s.sku) > 0 ? (
                       <Input
                         type="number"
                         min={0}

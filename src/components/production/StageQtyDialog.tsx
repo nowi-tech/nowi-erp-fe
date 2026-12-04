@@ -10,9 +10,9 @@ import FabricUsedField, {
   fabricUsedValue,
   type FabricUsedEdit,
 } from '@/components/production/FabricUsedField';
-import { type ProductionBatch, type StageQtyItem } from '@/api/production';
+import { type ProductionBatch, type SendExtra, type StageQtyItem } from '@/api/production';
 
-/** Pipeline → floor: pieces cut per size and the tailor (whose code suffixes the lot number). */
+/** Pipeline → floor: pieces cut per size and the tailor (whose code suffixes the lot number), or a relabel straight into finishing. */
 export default function StageQtyDialog({
   open,
   busy,
@@ -24,15 +24,13 @@ export default function StageQtyDialog({
   busy: boolean;
   batch: ProductionBatch | null;
   onClose: () => void;
-  onConfirm: (
-    items: StageQtyItem[],
-    extra?: { tailorId?: number; fabricUsed?: number },
-  ) => void;
+  onConfirm: (items: StageQtyItem[], extra?: SendExtra) => void;
 }) {
   const { t } = useTranslation();
   const [qty, setQty] = useState<Record<string, number>>({});
   const [tailorId, setTailorId] = useState<number | ''>('');
   const [fabricUsed, setFabricUsed] = useState<FabricUsedEdit>(null);
+  const [relabel, setRelabel] = useState(false);
 
   useEffect(() => {
     if (!open || !batch) return;
@@ -42,6 +40,7 @@ export default function StageQtyDialog({
     );
     setTailorId(batch.tailorId ?? '');
     setFabricUsed(null);
+    setRelabel(false);
   }, [open, batch]);
 
   const total = useMemo(() => Object.values(qty).reduce((a, b) => a + b, 0), [qty]);
@@ -52,7 +51,11 @@ export default function StageQtyDialog({
 
   const set = (sku: string, raw: string) =>
     setQty((p) => ({ ...p, [sku]: Math.max(0, Number.parseInt(raw, 10) || 0) }));
-  const verb = t('admin.production.stage.cutting', { defaultValue: 'Cutting' });
+  const verb = relabel
+    ? t('admin.production.relabel', { defaultValue: 'Relabeling' })
+    : t('admin.production.stage.cutting', { defaultValue: 'Cutting' });
+  // The server refuses a cut with no fabric; a relabel uses none.
+  const noFabric = !relabel && batch.fabric == null;
 
   return (
     <Dialog
@@ -80,14 +83,26 @@ export default function StageQtyDialog({
           </Button>
           <Button
             size="sm"
-            disabled={busy || total <= 0 || tailorId === '' || (batch.fabric != null && !(used > 0))}
+            disabled={
+              busy ||
+              total <= 0 ||
+              noFabric ||
+              (!relabel && (tailorId === '' || (batch.fabric != null && !(used > 0))))
+            }
+            title={
+              noFabric
+                ? t('admin.production.blockedNoFabricColour', { defaultValue: 'Set fabric first.' })
+                : undefined
+            }
             onClick={() =>
               onConfirm(
                 batch.sizes.map((s) => ({ sku: s.sku, qty: qty[s.sku] ?? 0 })),
-                {
-                  tailorId: tailorId === '' ? undefined : tailorId,
-                  ...(batch.fabric && used > 0 ? { fabricUsed: used } : {}),
-                },
+                relabel
+                  ? { relabel: true }
+                  : {
+                      tailorId: tailorId === '' ? undefined : tailorId,
+                      ...(batch.fabric && used > 0 ? { fabricUsed: used } : {}),
+                    },
               )
             }
           >
@@ -103,15 +118,36 @@ export default function StageQtyDialog({
         </>
       }
     >
-      <div className="mb-4">
-        <label className="mb-1 block text-xs font-medium">
-          {t('admin.production.stage.tailor', { defaultValue: 'Tailor' })}
-        </label>
-        <TailorPicker
-          value={tailorId === '' ? null : tailorId}
-          onChange={(id) => setTailorId(id ?? '')}
+      {/* A lot with fabric planned is cut, never relabeled. */}
+      <label
+        className="mb-4 flex cursor-pointer items-center gap-2 text-sm font-medium has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-60"
+        title={
+          batch.fabric != null
+            ? t('admin.production.relabelHasFabric', { defaultValue: 'This lot has fabric planned.' })
+            : undefined
+        }
+      >
+        <input
+          type="checkbox"
+          className="h-4 w-4 accent-[var(--color-primary)]"
+          checked={relabel}
+          disabled={batch.fabric != null}
+          onChange={(e) => setRelabel(e.target.checked)}
         />
-      </div>
+        {t('admin.production.relabel', { defaultValue: 'Relabeling' })}
+      </label>
+
+      {!relabel && (
+        <div className="mb-4">
+          <label className="mb-1 block text-xs font-medium">
+            {t('admin.production.stage.tailor', { defaultValue: 'Tailor' })}
+          </label>
+          <TailorPicker
+            value={tailorId === '' ? null : tailorId}
+            onChange={(id) => setTailorId(id ?? '')}
+          />
+        </div>
+      )}
 
       <div className="overflow-x-auto">
         <table className="w-full text-sm">
@@ -153,7 +189,7 @@ export default function StageQtyDialog({
           </tbody>
         </table>
       </div>
-      {batch.fabric && total > 0 && (
+      {!relabel && batch.fabric && total > 0 && (
         <FabricUsedField
           fabric={batch.fabric}
           estimate={estimate}
