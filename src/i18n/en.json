@@ -356,7 +356,6 @@
       "fabricLibrary": "Fabric library",
       "fabricOrders": "Fabric orders",
       "sections": {
-        "overview": "Overview",
         "analytics": "Analytics",
         "production": "Production",
         "productDevelopment": "Product Development",
