@@ -190,45 +190,47 @@ export default function DispatchBuilderDialog({
                   {b.batchNo}
                 </span>
               </div>
-              <table className="w-full text-[13px]">
-                <thead>
-                  <tr className="text-[10.5px] uppercase tracking-wider text-[var(--color-muted-foreground)]">
-                    <th className="py-1 text-left font-semibold">
-                      {t('admin.production.size', { defaultValue: 'Size' })}
-                    </th>
-                    <th className="py-1 pr-6 text-right font-semibold">
-                      {t('admin.production.dispatch.build.remaining', { defaultValue: 'Remaining' })}
-                    </th>
-                    <th className="py-1 pl-4 text-right font-semibold">
-                      {t('admin.production.dispatch.build.send', { defaultValue: 'Send' })}
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {lines.map((s) => {
-                    const k = key(b.id, s.sku);
-                    return (
-                      <tr key={s.sku} className="border-t border-[var(--color-border)]/50">
-                        <td className="py-1 font-semibold">{s.size}</td>
-                        <td className="py-1 pr-6 text-right text-[var(--color-muted-foreground)]">
-                          {remainingByKey.get(k) ?? 0}
-                        </td>
-                        <td className="py-1 pl-4 text-right">
-                          <Input
-                            type="number"
-                            min={0}
-                            max={remainingByKey.get(k) ?? 0}
-                            inputMode="numeric"
-                            className="h-8 w-20 text-center text-sm font-semibold"
-                            value={String(qty[k] ?? 0)}
-                            onChange={(e) => setBatchQty(k, e.target.value)}
-                          />
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
+              <div className="max-w-full overflow-x-auto">
+                <table className="w-full text-[13px]">
+                  <thead>
+                    <tr className="text-[10.5px] uppercase tracking-wider text-[var(--color-muted-foreground)]">
+                      <th className="py-1 text-left font-semibold">
+                        {t('admin.production.size', { defaultValue: 'Size' })}
+                      </th>
+                      <th className="py-1 pr-6 text-right font-semibold">
+                        {t('admin.production.dispatch.build.remaining', { defaultValue: 'Remaining' })}
+                      </th>
+                      <th className="py-1 pl-4 text-right font-semibold">
+                        {t('admin.production.dispatch.build.send', { defaultValue: 'Send' })}
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {lines.map((s) => {
+                      const k = key(b.id, s.sku);
+                      return (
+                        <tr key={s.sku} className="border-t border-[var(--color-border)]/50">
+                          <td className="py-1 font-semibold">{s.size}</td>
+                          <td className="py-1 pr-6 text-right text-[var(--color-muted-foreground)]">
+                            {remainingByKey.get(k) ?? 0}
+                          </td>
+                          <td className="py-1 pl-4 text-right">
+                            <Input
+                              type="number"
+                              min={0}
+                              max={remainingByKey.get(k) ?? 0}
+                              inputMode="numeric"
+                              className="h-8 w-20 text-center text-sm font-semibold"
+                              value={String(qty[k] ?? 0)}
+                              onChange={(e) => setBatchQty(k, e.target.value)}
+                            />
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
             </div>
           );
         })}

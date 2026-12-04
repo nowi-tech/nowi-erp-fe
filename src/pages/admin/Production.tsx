@@ -1360,31 +1360,33 @@ function ToStartTable({
 
             {isOpen && (
               <div className="border-t border-[var(--color-border)] bg-[var(--color-surface-2)]/40 px-4 py-3 pl-14">
-                <table className="w-full text-[13px]">
-                  <thead>
-                    <tr className={head}>
-                      <th className="py-1.5 text-left">{t('admin.production.size', { defaultValue: 'Size' })}</th>
-                      <th className="py-1.5 text-left">SKU</th>
-                      <th className="py-1.5 text-right">{t('admin.production.suggested', { defaultValue: 'Suggested' })}</th>
-                      <th className="py-1.5 text-right">{t('admin.production.cover', { defaultValue: 'Cover' })}</th>
-                      <th className="py-1.5 text-right">{t('admin.production.stock', { defaultValue: 'Stock' })}</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {/* Only the sizes that need making \u2014 not every SKU on the style. */}
-                    {needing.map((z) => (
-                      <tr key={z.sku} className="border-t border-[var(--color-border)]/50">
-                        <td className="py-1.5 font-semibold">{z.size}</td>
-                        <td className="py-1.5 font-mono text-xs text-[var(--color-muted-foreground)]">{z.sku}</td>
-                        <td className="py-1.5 text-right font-semibold">{z.makeQty}</td>
-                        <td className={`py-1.5 text-right font-semibold ${coverTone(z.coverDays)}`}>
-                          {z.coverDays != null ? `${z.coverDays.toFixed(1)}d` : '\u2014'}
-                        </td>
-                        <td className="py-1.5 text-right text-[var(--color-muted-foreground)]">{z.currentStock}</td>
+                <div className="max-w-full overflow-x-auto">
+                  <table className="w-full text-[13px]">
+                    <thead>
+                      <tr className={head}>
+                        <th className="py-1.5 text-left">{t('admin.production.size', { defaultValue: 'Size' })}</th>
+                        <th className="py-1.5 text-left">SKU</th>
+                        <th className="py-1.5 text-right">{t('admin.production.suggested', { defaultValue: 'Suggested' })}</th>
+                        <th className="py-1.5 text-right">{t('admin.production.cover', { defaultValue: 'Cover' })}</th>
+                        <th className="py-1.5 text-right">{t('admin.production.stock', { defaultValue: 'Stock' })}</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
+                    </thead>
+                    <tbody>
+                      {/* Only the sizes that need making \u2014 not every SKU on the style. */}
+                      {needing.map((z) => (
+                        <tr key={z.sku} className="border-t border-[var(--color-border)]/50">
+                          <td className="py-1.5 font-semibold">{z.size}</td>
+                          <td className="py-1.5 font-mono text-xs text-[var(--color-muted-foreground)]">{z.sku}</td>
+                          <td className="py-1.5 text-right font-semibold">{z.makeQty}</td>
+                          <td className={`py-1.5 text-right font-semibold ${coverTone(z.coverDays)}`}>
+                            {z.coverDays != null ? `${z.coverDays.toFixed(1)}d` : '\u2014'}
+                          </td>
+                          <td className="py-1.5 text-right text-[var(--color-muted-foreground)]">{z.currentStock}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
               </div>
             )}
           </div>

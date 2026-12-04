@@ -212,28 +212,30 @@ function PoDetails({ po }: { po: PurchaseOrder }) {
         {kv(t('po.gst', { defaultValue: 'GST %' }), `${po.gstPercent}%`)}
       </div>
       <div className="flex flex-wrap items-start gap-6">
-        <table className="text-[13px]">
-          <thead className="text-left text-[11px] font-semibold uppercase tracking-wider text-[var(--color-muted-foreground)]">
-            <tr>
-              <th className="py-1.5 pr-4">#</th>
-              <th className="py-1.5 pr-4">{t('po.hsn', { defaultValue: 'HSN' })}</th>
-              <th className="py-1.5 pr-4 text-right">{t('po.qty', { defaultValue: 'Qty' })}</th>
-              <th className="py-1.5 pr-4 text-right">{t('po.rate', { defaultValue: 'Rate' })}</th>
-              <th className="py-1.5 text-right">{t('po.amount', { defaultValue: 'Amount' })}</th>
-            </tr>
-          </thead>
-          <tbody className="tabular-nums">
-            {po.lines.map((l) => (
-              <tr key={l.id} className="border-t border-[var(--color-border)]">
-                <td className="py-1.5 pr-4 text-[var(--color-muted-foreground)]">{l.lineNo}</td>
-                <td className="py-1.5 pr-4">{l.hsn ?? '—'}</td>
-                <td className="py-1.5 pr-4 text-right">{l.qty}</td>
-                <td className="py-1.5 pr-4 text-right">{l.rate != null ? inr(l.rate) : '—'}</td>
-                <td className="py-1.5 text-right">{l.amount != null ? inr(l.amount) : '—'}</td>
+        <div className="max-w-full overflow-x-auto">
+          <table className="text-[13px]">
+            <thead className="text-left text-[11px] font-semibold uppercase tracking-wider text-[var(--color-muted-foreground)]">
+              <tr>
+                <th className="py-1.5 pr-4">#</th>
+                <th className="py-1.5 pr-4">{t('po.hsn', { defaultValue: 'HSN' })}</th>
+                <th className="py-1.5 pr-4 text-right">{t('po.qty', { defaultValue: 'Qty' })}</th>
+                <th className="py-1.5 pr-4 text-right">{t('po.rate', { defaultValue: 'Rate' })}</th>
+                <th className="py-1.5 text-right">{t('po.amount', { defaultValue: 'Amount' })}</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody className="tabular-nums">
+              {po.lines.map((l) => (
+                <tr key={l.id} className="border-t border-[var(--color-border)]">
+                  <td className="py-1.5 pr-4 text-[var(--color-muted-foreground)]">{l.lineNo}</td>
+                  <td className="py-1.5 pr-4">{l.hsn ?? '—'}</td>
+                  <td className="py-1.5 pr-4 text-right">{l.qty}</td>
+                  <td className="py-1.5 pr-4 text-right">{l.rate != null ? inr(l.rate) : '—'}</td>
+                  <td className="py-1.5 text-right">{l.amount != null ? inr(l.amount) : '—'}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
         <div className="ml-auto w-full max-w-xs space-y-1.5 self-end">
           <Total label={t('po.pieces', { defaultValue: 'Pieces' })} value={String(po.totals.pieces)} />
           <Total label={t('po.amount', { defaultValue: 'Amount' })} value={inr(po.totals.amount)} />
