@@ -310,16 +310,21 @@ export default function Production() {
     // numbers.
     const f = filtersRef.current;
     const my = ++kpiReqRef.current;
-    const res = await getBatches({
-      take: 1,
-      tab: f.tab === 'to_start' ? undefined : f.tab,
-      status: f.statusFilter || undefined,
-      productionType: f.typeFilter || undefined,
-      brand: f.brandFilter || undefined,
-      search: f.search || undefined,
-      includeCompleted: true,
-      ...entryWindow(f.from, f.to),
-    });
+    // Suggested hides the filter rail, so there the cards follow only the date range.
+    const res = await getBatches(
+      f.tab === 'to_start'
+        ? { take: 1, ...entryWindow(f.from, f.to) }
+        : {
+            take: 1,
+            tab: f.tab,
+            status: f.statusFilter || undefined,
+            productionType: f.typeFilter || undefined,
+            brand: f.brandFilter || undefined,
+            search: f.search || undefined,
+            includeCompleted: true,
+            ...entryWindow(f.from, f.to),
+          },
+    );
     if (kpiReqRef.current !== my) return; // a newer count request was sent since
     setKpis(res.kpis);
     setTabCounts(res.kpis.tabCounts);
