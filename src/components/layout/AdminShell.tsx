@@ -223,6 +223,11 @@ function usePageContext(): { sectionKey: string; labelKey: string } | null {
 function PageContext() {
   const { t } = useTranslation();
   const ctx = usePageContext();
+  const section = ctx ? t(ctx.sectionKey) : '';
+  const page = ctx ? t(ctx.labelKey) : '';
+  useEffect(() => {
+    document.title = page ? `${page} · NOWI` : 'NOWI';
+  }, [page]);
   return (
     <nav
       aria-label={t('common.navigation')}
@@ -230,15 +235,16 @@ function PageContext() {
     >
       {ctx ? (
         <>
-          <span className="text-[var(--color-header-crumb)] truncate">
-            {t(ctx.sectionKey)}
-          </span>
-          <span aria-hidden className="text-[var(--color-header-crumb)]">
-            /
-          </span>
-          <span className="font-medium text-[var(--color-foreground)] truncate">
-            {t(ctx.labelKey)}
-          </span>
+          {/* A page named like its section shows once. */}
+          {section !== page && (
+            <>
+              <span className="text-[var(--color-header-crumb)] truncate">{section}</span>
+              <span aria-hidden className="text-[var(--color-header-crumb)]">
+                /
+              </span>
+            </>
+          )}
+          <span className="font-medium text-[var(--color-foreground)] truncate">{page}</span>
         </>
       ) : (
         // No page context (e.g. the dashboard) — show the NOWI logo as the
