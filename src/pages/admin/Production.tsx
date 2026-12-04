@@ -515,10 +515,14 @@ export default function Production() {
               (!!debouncedSearch && updated.status === 'completed'); // a search lists completed lots here too
       const removed = !inTab && batchesRef.current.some((b) => b.id === updated.id);
       setBatches((prev) => {
-        if (!inTab) return prev.filter((b) => b.id !== updated.id);
-        return prev.some((b) => b.id === updated.id)
-          ? prev.map((b) => (b.id === updated.id ? updated : b))
-          : [updated, ...prev];
+        // Every lot of a family carries the same family list, so its relatives' rows take the new one.
+        const synced = updated.family?.length
+          ? prev.map((b) => (b.family?.some((f) => f.id === updated.id) ? { ...b, family: updated.family } : b))
+          : prev;
+        if (!inTab) return synced.filter((b) => b.id !== updated.id);
+        return synced.some((b) => b.id === updated.id)
+          ? synced.map((b) => (b.id === updated.id ? updated : b))
+          : [updated, ...synced];
       });
       // The row left the current tab — shrink the infinite-scroll offset with the
       // (now smaller) server result set, or the next page fetch skips one row.
@@ -1604,21 +1608,24 @@ function BatchTable({
       key: 'lot',
       width: '130px',
       header: t('admin.production.lot', { defaultValue: 'Lot' }),
-      cell: (b) => (
-        <div className="min-w-0">
-          <div className="truncate font-mono text-[12px]">{b.batchNo}</div>
-          {b.tailorName && (
-            <div className="truncate text-[11px] text-[var(--color-muted-foreground)]">
-              {b.tailorName}
-            </div>
-          )}
-          {familySummary(t, b) && (
-            <div className="truncate text-[11px] font-medium text-[var(--color-primary)]">
-              {familySummary(t, b)}
-            </div>
-          )}
-        </div>
-      ),
+      cell: (b) => {
+        const family = familySummary(t, b);
+        return (
+          <div className="min-w-0">
+            <div className="truncate font-mono text-[12px]">{b.batchNo}</div>
+            {b.tailorName && (
+              <div className="truncate text-[11px] text-[var(--color-muted-foreground)]">
+                {b.tailorName}
+              </div>
+            )}
+            {family && (
+              <div className="truncate text-[11px] font-medium text-[var(--color-primary)]">
+                {family}
+              </div>
+            )}
+          </div>
+        );
+      },
     });
 
     // Pipeline only: once the lot is on the floor the cloth is demonstrably

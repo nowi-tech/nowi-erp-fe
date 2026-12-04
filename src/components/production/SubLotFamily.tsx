@@ -10,7 +10,7 @@ export function familySummary(
   t: ReturnType<typeof useTranslation>['t'],
   lot: Pick<ProductionBatch, 'family'>,
 ): string | null {
-  const subLots = (lot.family ?? []).slice(1);
+  const subLots = (lot.family ?? []).filter((l) => !l.isRoot);
   if (subLots.length === 0) return null;
   const done = subLots.filter((l) => isDone(l.status)).length;
   return subLots.length === 1
@@ -31,7 +31,6 @@ export default function SubLotFamily({
   onOpen: (id: number) => void;
 }) {
   const { t } = useTranslation();
-  const rootId = lot.family[0]?.id;
   // Running lots first; the sort is stable, so each group keeps split order.
   const others = lot.family
     .filter((l) => l.id !== lot.id)
@@ -47,7 +46,7 @@ export default function SubLotFamily({
     >
       <span className="min-w-0">
         <span className="block truncate font-mono text-[12px]">{l.batchNo}</span>
-        {l.id === rootId && (
+        {l.isRoot && (
           <span className="text-[11px] text-[var(--color-muted-foreground)]">
             {t('admin.production.family.root', { defaultValue: 'Original lot' })}
           </span>

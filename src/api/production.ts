@@ -33,6 +33,7 @@ export interface FamilyLot {
   status: BatchStatus;
   pieces: number;
   tailorName: string | null;
+  isRoot: boolean;
 }
 
 /** Stepper order for display. `cancelled` is an off-ramp, not a step. */
