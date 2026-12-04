@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { ChevronRight, Factory, Loader2, Pencil } from 'lucide-react';
+import { ChevronRight, Factory, Loader2, Minus, Pencil, Plus } from 'lucide-react';
 import {
   QueueTabs,
   StyleQueueTable,
@@ -32,6 +32,7 @@ import StartProductionIntakeDialog from '@/components/production/StartProduction
 import DispatchBuilderDialog from '@/components/production/DispatchBuilderDialog';
 import CancelBatchDialog from '@/components/production/CancelBatchDialog';
 import ReasonDialog from '@/components/production/ReasonDialog';
+import SubLotFamily, { familySummary } from '@/components/production/SubLotFamily';
 import { createDispatch, type CreateDispatchBody } from '@/api/productionDispatch';
 import { getBrands, type Brand } from '@/api/brands';
 import {
@@ -157,6 +158,10 @@ export default function Production() {
   const toast = useToast();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
+  const openLot = (id: number) =>
+    navigate(`/admin/production/lots/${id}`, {
+      state: { from: `/admin/production?${searchParams}` },
+    });
   const canWrite = hasAnyRole(user, PRODUCTION_WRITE_ROLES);
   const canCancel = hasAnyRole(user, PRODUCTION_CANCEL_ROLES);
   const canCancelOnFloor = hasAnyRole(user, PRODUCTION_FLOOR_CANCEL_ROLES);
@@ -946,11 +951,8 @@ export default function Production() {
           onHold={(b) => setHoldTarget(b)}
           onResume={(b) => setResumeTarget(b)}
           onComplete={(b) => setOutputTarget(b)}
-          onOpen={(b) =>
-            navigate(`/admin/production/lots/${b.id}`, {
-              state: { from: `/admin/production?${searchParams}` },
-            })
-          }
+          onOpen={(b) => openLot(b.id)}
+          onOpenLot={openLot}
           onSend={(b) => setSendTarget(b)}
           onTrimsStatus={(b, next) =>
             void runAction(() => setTrimsStatus(b.id, next))
@@ -1437,6 +1439,7 @@ function BatchTable({
   onCancel,
   onComplete,
   onOpen,
+  onOpenLot,
 }: {
   rows: ProductionBatch[];
   tab: Tab;
@@ -1471,8 +1474,22 @@ function BatchTable({
   onComplete?: (batch: ProductionBatch) => void;
   /** Opens the lot's own page. */
   onOpen?: (batch: ProductionBatch) => void;
+  /** Opens a lot's page by id — for sub-lots listed under a row. */
+  onOpenLot: (id: number) => void;
 }) {
   const { t } = useTranslation();
+  // Rows whose sub-lot family is open under them.
+  const [expanded, setExpanded] = useState<Set<number>>(() => new Set());
+  // A family needs another visible lot besides this one to be worth opening.
+  const hasFamily = (b: ProductionBatch) => (b.family?.length ?? 0) > 1;
+  const anySplit = rows.some(hasFamily);
+  const toggleExpanded = (id: number) =>
+    setExpanded((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
 
   const columns = useMemo<QueueColumn<ProductionBatch>[]>(() => {
     const cols: QueueColumn<ProductionBatch>[] = [];
@@ -1511,6 +1528,31 @@ function BatchTable({
           ) : null,
       });
     }
+
+    // −/+ like a tree row: opens the lot's split family under it.
+    if (anySplit) cols.push({
+      key: 'family',
+      width: '56px',
+      header: '',
+      cell: (b) =>
+        hasFamily(b) ? (
+          <button
+            type="button"
+            onClick={(e) => {
+              stopRowClick(e);
+              toggleExpanded(b.id);
+            }}
+            aria-expanded={expanded.has(b.id)}
+            aria-label={t('admin.production.family.toggle', {
+              defaultValue: 'Show the other lots of {{lot}}',
+              lot: b.batchNo,
+            })}
+            className="flex h-8 w-8 items-center justify-center rounded-[var(--radius-sm)] border border-[var(--color-border)] bg-[var(--color-surface)] hover:bg-[var(--color-muted)]"
+          >
+            {expanded.has(b.id) ? <Minus size={14} /> : <Plus size={14} />}
+          </button>
+        ) : null,
+    });
 
     // Own column at the sampling table's footprint (80px thumb + cell padding),
     // so a production row reads at the same rhythm as a sampling row.
@@ -1594,6 +1636,11 @@ function BatchTable({
           {b.tailorName && (
             <div className="truncate text-[11px] text-[var(--color-muted-foreground)]">
               {b.tailorName}
+            </div>
+          )}
+          {familySummary(t, b) && (
+            <div className="truncate text-[11px] font-medium text-[var(--color-primary)]">
+              {familySummary(t, b)}
             </div>
           )}
         </div>
@@ -1861,6 +1908,8 @@ function BatchTable({
     canCancel,
     canCancelOnFloor,
     onOpen,
+    expanded,
+    anySplit,
   ]);
 
   return (
@@ -1872,6 +1921,10 @@ function BatchTable({
       loadingLabel={t('common.loading', { defaultValue: 'Loading…' })}
       emptyLabel={t('admin.production.empty', { defaultValue: 'No batches here yet.' })}
       onRowClick={onOpen}
+      rowAccent={(b) => expanded.has(b.id)}
+      renderExpanded={(b) =>
+        expanded.has(b.id) && hasFamily(b) ? <SubLotFamily lot={b} onOpen={onOpenLot} /> : null
+      }
     />
   );
 }

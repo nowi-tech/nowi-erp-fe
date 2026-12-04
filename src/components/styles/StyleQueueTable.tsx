@@ -1,4 +1,4 @@
-import { useState, type CSSProperties, type ReactNode } from 'react';
+import { Fragment, useState, type CSSProperties, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ChevronRight, ImageOff } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
@@ -81,6 +81,8 @@ interface StyleQueueTableProps<R> {
   bare?: boolean;
   /** Smallest table width (below lg / from lg), so a column without its own `width` can't be squeezed out. */
   minWidth?: { base: string; lg: string };
+  /** Content shown in a full-width row under a row; null keeps it closed. */
+  renderExpanded?: (row: R) => ReactNode;
 }
 
 export function StyleQueueTable<R>({
@@ -99,6 +101,7 @@ export function StyleQueueTable<R>({
   footerNote,
   bare = false,
   minWidth,
+  renderExpanded,
 }: StyleQueueTableProps<R>) {
   // +1 for the trailing actions column when present.
   const colSpan = columns.length + (renderActions ? 1 : 0);
@@ -177,9 +180,10 @@ export function StyleQueueTable<R>({
               !error &&
               rows.map((row) => {
                 const clickable = !!onRowClick;
+                const expanded = renderExpanded?.(row);
                 return (
+                  <Fragment key={getRowKey(row)}>
                   <tr
-                    key={getRowKey(row)}
                     onClick={clickable ? () => onRowClick(row) : undefined}
                     className={cn(
                       'group border-b border-[var(--color-border)] text-[var(--color-foreground)] transition-colors',
@@ -212,6 +216,14 @@ export function StyleQueueTable<R>({
                       </td>
                     )}
                   </tr>
+                  {expanded && (
+                    <tr className="border-b border-[var(--color-border)]">
+                      <td colSpan={colSpan} className="p-0">
+                        {expanded}
+                      </td>
+                    </tr>
+                  )}
+                  </Fragment>
                 );
               })}
           </tbody>

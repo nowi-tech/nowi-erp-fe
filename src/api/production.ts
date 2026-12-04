@@ -26,6 +26,15 @@ export type BatchStatus =
   | 'dispatched'
   | 'cancelled';
 
+/** One lot of a split family on the board. */
+export interface FamilyLot {
+  id: number;
+  batchNo: string;
+  status: BatchStatus;
+  pieces: number;
+  tailorName: string | null;
+}
+
 /** Stepper order for display. `cancelled` is an off-ramp, not a step. */
 export const BATCH_STAGE_ORDER: BatchStatus[] = [
   'cutting',
@@ -115,6 +124,8 @@ export interface ProductionBatch {
   parentBatch: { id: number; batchNo: string } | null;
   /** Sub-lots split from this one (only a root lot has them). */
   subLots: { id: number; batchNo: string; status: BatchStatus }[];
+  /** The whole split family, root first then sub-lots, this lot included; empty when never split. */
+  family: FamilyLot[];
   /** Fabric this lot is cut from; null until a fabric plan is set. */
   fabric: BatchFabric | null;
 }
