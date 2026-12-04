@@ -830,9 +830,11 @@ const StyleIntakeForm = forwardRef<StyleIntakeFormHandle, StyleIntakeFormProps>(
       const samplingBody: Record<string, unknown> = {
         ...base,
         fabricId: form.fabricId,
-        sampleFabricRequired: form.sampleFabricRequired
-          ? Number(form.sampleFabricRequired)
-          : null,
+        // No fabric, no metres: a cleared picker leaves the old value in the form.
+        sampleFabricRequired:
+          form.fabricId != null && form.sampleFabricRequired
+            ? Number(form.sampleFabricRequired)
+            : null,
       };
 
       // Relive: send the old Style # — either the approved source's minted code
