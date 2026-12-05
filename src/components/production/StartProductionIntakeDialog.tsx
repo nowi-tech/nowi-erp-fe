@@ -590,11 +590,7 @@ export default function StartProductionIntakeDialog({
             type="checkbox"
             className="h-4 w-4 accent-[var(--color-primary)]"
             checked={relabel}
-            onChange={(e) => {
-              setRelabel(e.target.checked);
-              setTailorId('');
-              resetFabric(pickedStyleKey.current);
-            }}
+            onChange={(e) => setRelabel(e.target.checked)}
           />
           {t('admin.production.relabel', { defaultValue: 'Relabeling' })}
         </label>
