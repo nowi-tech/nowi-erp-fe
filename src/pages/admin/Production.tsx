@@ -51,6 +51,7 @@ import {
   type CreateBatchBody,
   type ProductionBatch,
   type ProductionKpis,
+  type SendExtra,
   type StageQtyItem,
 } from '@/api/production';
 import { getInventoryHealth, type InventoryStyle } from '@/api/inventoryHealth';
@@ -638,10 +639,7 @@ export default function Production() {
     });
   };
 
-  const onSend = (
-    items: StageQtyItem[],
-    extra?: { tailorId?: number; fabricUsed?: number },
-  ) => {
+  const onSend = (items: StageQtyItem[], extra?: SendExtra) => {
     const target = sendTarget;
     if (!target) return;
     return runAction(async () => {
@@ -1767,7 +1765,11 @@ function BatchTable({
         return (
           <>
             <div className="font-semibold">
-              {showCut ? b.sizes.reduce((n, s) => n + s.qtyCut, 0) : b.qtyPlanned}
+              {showCut
+                ? b.isRelabel
+                  ? '—'
+                  : b.sizes.reduce((n, s) => n + s.qtyCut, 0)
+                : b.qtyPlanned}
             </div>
             {owed != null && owed > 0 && (
               <div className="text-[11px] font-semibold text-amber-700">
@@ -1799,10 +1801,13 @@ function BatchTable({
       width: '170px',
       header: t('admin.production.inStatus', { defaultValue: 'In status' }),
       cell: (b) => (
-        <span className="flex items-center gap-2">
+        <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
           <Badge variant={b.status === 'on_hold' ? 'rework' : 'outline'}>
             {statusLabel(t, b.status)}
           </Badge>
+          {b.isRelabel && (
+            <Badge variant="secondary">{t('admin.production.relabel', { defaultValue: 'Relabeling' })}</Badge>
+          )}
           <span className={ageTone(b.daysInStatus)}>{b.daysInStatus}d</span>
         </span>
       ),
@@ -1825,9 +1830,7 @@ function BatchTable({
               {canWrite && tab === 'planning' && (
                 <Button
                   size="sm"
-                  // The server refuses these, so the click was only going to fail.
-                  disabled={busy || !b.fabric}
-                  title={!b.fabric ? t('admin.production.blockedNoFabricColour', { defaultValue: 'Set fabric first.' }) : undefined}
+                  disabled={busy}
                   onClick={() => onSend(b)}
                 >
                   {t('admin.production.sendToProduction', { defaultValue: 'Send to production' })}

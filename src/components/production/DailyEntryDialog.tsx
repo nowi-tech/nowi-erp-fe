@@ -69,7 +69,13 @@ export default function DailyEntryDialog({
   useEffect(() => {
     if (!open || !lot) return;
     const at = lot.status === 'on_hold' ? lot.heldFromStatus : lot.status;
-    setStage((FLOOR_STAGES as readonly string[]).includes(at ?? '') ? (at as FloorStage) : 'cutting');
+    setStage(
+      lot.isRelabel
+        ? 'finishing'
+        : (FLOOR_STAGES as readonly string[]).includes(at ?? '')
+          ? (at as FloorStage)
+          : 'cutting',
+    );
     setStagePicked(false);
     setWorkDate(todayISO());
     setAdded({});
@@ -94,9 +100,9 @@ export default function DailyEntryDialog({
   // Totals, not deltas: the server writes the difference, and refuses if the lot moved meanwhile.
   const lines = base.sizes.filter((s) => (added[s.sku] ?? 0) > 0);
   const totalOf = (s: BatchSizeLine) => soFar(s) + added[s.sku];
-  // Finished pieces were cut and stitched, so neither may trail finished.
+  // Finished pieces were cut and stitched, so neither may trail finished — except on a relabel lot, which is never cut or stitched.
   const raised = (s: BatchSizeLine) =>
-    stage === 'finishing'
+    stage === 'finishing' && !base.isRelabel
       ? (['cutting', 'stitching'] as const).filter((r) => totalOf(s) > (s[COLUMN[r].field] as number))
       : [];
   const stages: CorrectStageQtyItem[] = lines.map((s) => ({
@@ -277,7 +283,7 @@ export default function DailyEntryDialog({
               }}
               className={fieldClass}
             >
-              {FLOOR_STAGES.map((st) => (
+              {(base.isRelabel ? (['finishing'] as const) : FLOOR_STAGES).map((st) => (
                 <option key={st} value={st}>
                   {statusLabel(t, st)}
                 </option>

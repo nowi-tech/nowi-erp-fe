@@ -86,6 +86,8 @@ export interface ProductionBatch {
   colourId: number | null;
   trimsStatus: TrimsStatus | null;
   productionType: ProductionType;
+  /** Relabel job: only finishing is ever recorded. */
+  isRelabel: boolean;
   colourName: string | null;
   colourHex: string | null;
   /** Tailor the lot went to the floor with; their code is inside `batchNo`. */
@@ -309,6 +311,8 @@ export interface CreateBatchBody {
   productionType?: ProductionType;
   /** Skip Planning and open on the floor (cutting); stamps both timestamps. */
   directToProduction?: boolean;
+  /** With directToProduction: opens straight into finishing as a relabel lot — no tailor, no fabric. */
+  relabel?: boolean;
   /** Tailor for a lot opening straight on the floor — their short code becomes
    *  the lot number suffix. Ignored when the lot lands in Planning. */
   tailorId?: number;
@@ -350,18 +354,22 @@ export interface StageQtyItem {
   qty: number;
 }
 
+/** Start options beyond the quantities. A relabel start takes no tailor and no fabric. */
+export type SendExtra = { tailorId?: number; fabricUsed?: number; relabel?: boolean };
+
 /** Planning → floor. Records what went into cutting and names the tailor, whose
- *  short code turns lot `1001` into `1001-RAJ`. */
+ *  short code turns lot `1001` into `1001-RAJ`; a relabel goes straight into finishing. */
 export function sendToProduction(
   id: number,
   items: StageQtyItem[],
-  extra?: { tailorId?: number; fabricUsed?: number },
+  extra?: SendExtra,
 ): Promise<ProductionBatch> {
   return apiClient
     .post<ProductionBatch>(`/api/production/batches/${id}/actions/send-to-production`, {
       items,
       ...(extra?.tailorId != null ? { tailorId: extra.tailorId } : {}),
       ...(extra?.fabricUsed != null ? { fabricUsed: extra.fabricUsed } : {}),
+      ...(extra?.relabel ? { relabel: true } : {}),
     })
     .then((r) => r.data);
 }

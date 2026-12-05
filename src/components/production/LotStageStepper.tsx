@@ -30,13 +30,15 @@ export default function LotStageStepper({ lot }: { lot: ProductionBatch }) {
   // -1 both before the floor (planning) and after it, so past-the-floor is named, not inferred.
   // Alteration sits at finishing on the strip; a held lot shows where it was held.
   const where = lot.status === 'on_hold' ? lot.heldFromStatus : lot.status;
-  const at = ORDER.indexOf(where === 'alteration' ? 'finishing' : (where ?? lot.status));
+  const at = (lot.isRelabel ? ORDER.slice(2) : ORDER).indexOf(
+    where === 'alteration' ? 'finishing' : (where ?? lot.status),
+  );
   const pastFloor = hasLeftFloor(lot.status);
   // `value` is what the stage recorded; `pending` is work owed at the stage that owes it —
   // a stitched piece has arrived at finishing. Clamped: `finished` double-counts a rework round.
   // A closed lot owes nothing.
   const owed = (n: number) => (pastFloor ? 0 : Math.max(0, n));
-  const steps = [
+  const allSteps = [
     { key: 'cutting', label: 'cut', value: cut, pending: owed(planned - cut) },
     { key: 'stitching', label: 'stitched', value: stitched, pending: owed(cut - stitched) },
     {
@@ -44,9 +46,11 @@ export default function LotStageStepper({ lot }: { lot: ProductionBatch }) {
       label: 'finished',
       value: finished,
       // Pieces at the tailor still owe finishing — same count as the table and the board.
-      pending: owed(stitched - scrapped - finished),
+      // A relabel lot was never cut or stitched, so it owes finishing against the plan.
+      pending: owed((lot.isRelabel ? planned : stitched - scrapped) - finished),
     },
   ];
+  const steps = lot.isRelabel ? allSteps.slice(2) : allSteps;
 
   return (
     <div className="flex items-center gap-0 overflow-x-auto">

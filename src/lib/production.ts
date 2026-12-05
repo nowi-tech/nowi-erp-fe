@@ -65,15 +65,23 @@ export const pendingAt: Record<FloorStage, (s: BatchSizeLine) => number> = {
   alteration: (s) => outstandingAlterationFor(s),
 };
 
+/** Work owed at a stage for this lot: a relabel lot owes finishing against the plan, since nothing was cut or stitched. */
+export function owedAt(b: { isRelabel?: boolean }, stage: FloorStage): (s: BatchSizeLine) => number {
+  return b.isRelabel && stage === 'finishing'
+    ? (s) => Math.max(0, s.qtyPlanned - s.qtyFinished)
+    : pendingAt[stage];
+}
+
 /** Whole-lot work owed at the lot's stage (a held lot: the stage it was held from); null off the floor. */
 export function pendingAtCurrentStage(b: {
   status: BatchStatus;
   heldFromStatus?: BatchStatus | null;
+  isRelabel?: boolean;
   sizes: BatchSizeLine[];
 }): number | null {
   const at = b.status === 'on_hold' ? b.heldFromStatus : b.status;
   if (!at || !isFloorStage(at)) return null;
-  const owed = pendingAt[at];
+  const owed = owedAt(b, at);
   return b.sizes.reduce((n, s) => n + owed(s), 0);
 }
 

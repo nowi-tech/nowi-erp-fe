@@ -103,6 +103,7 @@ export default function StartProductionIntakeDialog({
   // Only used when the lot opens straight on the floor — that's when the lot
   // number gains its `-RAJ`. A lot going to the pipeline is named later.
   const [tailorId, setTailorId] = useState<number | ''>('');
+  const [relabel, setRelabel] = useState(false);
   const [productionType, setProductionType] = useState<ProductionType | null>(FACTORY_MODE ? 'bulk' : null);
   // Cutting deducts from this colour, so a lot can't open on the floor without it.
   const [fabrics, setFabrics] = useState<Fabric[]>([]);
@@ -127,6 +128,7 @@ export default function StartProductionIntakeDialog({
     setQty({});
     setQuery('');
     setTailorId('');
+    setRelabel(false);
     setProductionType(FACTORY_MODE ? 'bulk' : null);
     resetFabric();
     if (!isAlt)
@@ -273,11 +275,16 @@ export default function StartProductionIntakeDialog({
         extActiveSizes.length > 0);
 
   const fabricColourId = fabricPick?.fabricColourId ?? undefined;
-  const canSendDirect = tailorId !== '' && fabricColourId != null && Number(fabricUsed) > 0;
-  const fabricFields = (direct: boolean) => ({
-    fabricColourId,
-    fabricUsed: direct ? Number(fabricUsed) : undefined,
-  });
+  const canSendDirect = relabel || (tailorId !== '' && fabricColourId != null && Number(fabricUsed) > 0);
+  // A relabel opens straight into finishing with no tailor and no fabric.
+  const floorFields = (direct: boolean) =>
+    direct && relabel
+      ? { relabel: true }
+      : {
+          tailorId: direct && tailorId !== '' ? tailorId : undefined,
+          fabricColourId,
+          fabricUsed: direct ? Number(fabricUsed) : undefined,
+        };
 
   const build = (directToProduction: boolean): CreateBatchBody | null => {
     if (mode === 'existing') {
@@ -301,8 +308,7 @@ export default function StartProductionIntakeDialog({
         styleId: sel.styleId ?? undefined,
         productionType: productionType ?? undefined,
         directToProduction,
-        tailorId: directToProduction && tailorId !== '' ? tailorId : undefined,
-        ...fabricFields(directToProduction),
+        ...floorFields(directToProduction),
         items,
       };
     }
@@ -314,8 +320,7 @@ export default function StartProductionIntakeDialog({
       colourId,
       imagePath: imagePath || undefined,
       directToProduction,
-      tailorId: directToProduction && tailorId !== '' ? tailorId : undefined,
-      ...fabricFields(directToProduction),
+      ...floorFields(directToProduction),
       items: extActiveSizes
         .filter((s) => (qty[s] ?? 0) > 0)
         .map((s) => ({ sku: extSku(s), size: s, qtyPlanned: qty[s] ?? 0 })),
@@ -345,17 +350,19 @@ export default function StartProductionIntakeDialog({
             <Button variant="outline" size="sm" disabled={busy} onClick={onClose}>
               {t('common.cancel', { defaultValue: 'Cancel' })}
             </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={busy || !canSubmit}
-              onClick={() => submit(false)}
-            >
-              {t('admin.production.intake.addToPlanning', {
-                defaultValue: 'Add to pipeline · {{n}}',
-                n: total,
-              })}
-            </Button>
+            {!relabel && (
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={busy || !canSubmit}
+                onClick={() => submit(false)}
+              >
+                {t('admin.production.intake.addToPlanning', {
+                  defaultValue: 'Add to pipeline · {{n}}',
+                  n: total,
+                })}
+              </Button>
+            )}
             {/* Straight to the floor needs the tailor — their code is minted into
                 the lot number, so it can't be filled in afterwards. */}
             <Button
@@ -365,10 +372,16 @@ export default function StartProductionIntakeDialog({
             >
               <Factory size={14} />
               <span className="ml-1">
-                {t('admin.production.intake.sendDirect', {
-                  defaultValue: 'Send to production · {{n}}',
-                  n: total,
-                })}
+                {relabel
+                  ? t('admin.production.stage.confirm', {
+                      defaultValue: '{{verb}} · {{n}}',
+                      verb: t('admin.production.relabel', { defaultValue: 'Relabeling' }),
+                      n: total,
+                    })
+                  : t('admin.production.intake.sendDirect', {
+                      defaultValue: 'Send to production · {{n}}',
+                      n: total,
+                    })}
               </span>
             </Button>
           </>
@@ -571,11 +584,22 @@ export default function StartProductionIntakeDialog({
         </div>
       )}
 
+      {!isAlt && (mode === 'external' || sel) && (
+        <label className="mt-4 flex cursor-pointer items-center gap-2 text-sm font-medium">
+          <input
+            type="checkbox"
+            className="h-4 w-4 accent-[var(--color-primary)]"
+            checked={relabel}
+            onChange={(e) => setRelabel(e.target.checked)}
+          />
+          {t('admin.production.relabel', { defaultValue: 'Relabeling' })}
+        </label>
+      )}
       {/* Shared by both modes. Only "Send to production" needs it — a lot added
           to the pipeline is named on its way out — so it shows as soon as
           there's something to make, not once quantities are typed: the button
           it gates would otherwise sit disabled with no visible cause. */}
-      {!isAlt && (mode === 'external' || sel) && (
+      {!isAlt && !relabel && (mode === 'external' || sel) && (
         <div className="mt-4">
           <Label>
             {t('admin.production.intake.tailorLabel', {
