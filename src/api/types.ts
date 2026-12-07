@@ -636,7 +636,7 @@ export interface Style {
   // Production (v2)
   productionStatus: string | null;
   productionTimeline: string | null;
-  /** "Made by" — the factory that manufactures it (Bought in). */
+  /** "Made by" — the factory that makes it (Bought in) or samples a new design. */
   factoryId: number | null;
   factory?: { id: number; name: string } | null;
   /** Whose label it carries — the two 3rd-party paths. */

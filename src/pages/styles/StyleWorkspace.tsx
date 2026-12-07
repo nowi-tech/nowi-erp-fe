@@ -603,7 +603,7 @@ export default function StyleWorkspace() {
               value={style.brand?.name ?? t('admin.styles.intake.fork.brandNone')}
             />
           )}
-          {style.source === 'third_party_manufactured' && (
+          {(style.source === 'third_party_manufactured' || style.factory) && (
             <SpecRow
               label={t('admin.styles.intake.fork.madeByLabel', { defaultValue: 'Made by' })}
               value={style.factory?.name ?? '—'}

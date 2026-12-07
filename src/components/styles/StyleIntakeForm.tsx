@@ -737,6 +737,8 @@ const StyleIntakeForm = forwardRef<StyleIntakeFormHandle, StyleIntakeFormProps>(
       (style?.source === 'third_party_manufactured' || style?.brandId != null);
     // Bought in records which factory made it.
     const editsFactory = !showFork && style?.source === 'third_party_manufactured';
+    // A new design may be sampled by another factory; a linked one (Khandsa) receives it on save.
+    const asksSamplingFactory = showFork && forkMode === 'new' && !FACTORY_MODE;
 
     // ── What this fork actually needs to be asked ───────────────────
     // A colour variant (spawnColourVariant) and a relive of an IN-SYSTEM
@@ -818,7 +820,7 @@ const StyleIntakeForm = forwardRef<StyleIntakeFormHandle, StyleIntakeFormProps>(
         referenceImageUrl: form.referenceImageUrl,
         // Only where the form shows it, so a brand left on another fork never travels.
         brandId: asksBrand || editsBrand ? form.brandId : undefined,
-        factoryId: isThirdParty || editsFactory ? form.factoryId : undefined,
+        factoryId: isThirdParty || editsFactory || asksSamplingFactory ? form.factoryId : undefined,
       };
       // Source only travels on create. PATCH already knows it.
       if (!isEdit) base.source = source;
@@ -1259,7 +1261,7 @@ const StyleIntakeForm = forwardRef<StyleIntakeFormHandle, StyleIntakeFormProps>(
                 </div>
               )}
               {editsBrand && brandField(false)}
-              {editsFactory && factoryField(false)}
+              {(editsFactory || asksSamplingFactory) && factoryField(false)}
               <div>
                 <Label>
                   {t('admin.styles.intake.primaryColour')}
