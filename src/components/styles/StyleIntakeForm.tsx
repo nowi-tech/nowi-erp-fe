@@ -744,7 +744,11 @@ const StyleIntakeForm = forwardRef<StyleIntakeFormHandle, StyleIntakeFormProps>(
     const asksSamplingFactory = showFork && (forkMode === 'new' || forkMode === 'for_brand') && !FACTORY_MODE;
     // ...and stays editable until it has been sent (the BE refuses after).
     const editsSamplingFactory =
-      !showFork && !FACTORY_MODE && style?.source === 'sampling' && style.remoteStyleId == null;
+      !showFork &&
+      !FACTORY_MODE &&
+      style?.source === 'sampling' &&
+      (style.lifecycle === 'draft' || style.lifecycle === 'in_sampling') &&
+      style.remoteStyleId == null;
 
     // ── What this fork actually needs to be asked ───────────────────
     // A colour variant (spawnColourVariant) and a relive of an IN-SYSTEM

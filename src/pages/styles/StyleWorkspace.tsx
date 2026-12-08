@@ -71,6 +71,7 @@ import {
   PD_WRITE_ROLES,
   PRODUCTION_WRITE_ROLES,
   STYLE_EDIT_ROLES,
+  DESIGN_SUBMIT_ROLES,
   STYLE_HOLD_AFTER_SAMPLING_ROLES,
   STYLE_REVIVE_ROLES,
   userAllRoles,
@@ -428,6 +429,8 @@ export default function StyleWorkspace() {
   // (core-specs pencil / BOM / pattern-CAD upload) and the Edit surface so
   // a read-only viewer never sees a control that 403s on save.
   const canWrite = roles.some((r) => STYLE_EDIT_ROLES.includes(r));
+  // Mirrors the BE send-to-factory gate (the intake create set).
+  const canSendToFactory = roles.some((r) => DESIGN_SUBMIT_ROLES.includes(r));
   // Sampling pipeline moves are WORKFLOW, not a style edit: `cataloguer` sits in
   // STYLE_EDIT_ROLES for a design's specs, but the BE rejects samplingStatus
   // from a style edit, so the stepper must not offer it to them.
@@ -604,10 +607,13 @@ export default function StyleWorkspace() {
               value={style.brand?.name ?? t('admin.styles.intake.fork.brandNone')}
             />
           )}
-          {(style.source === 'third_party_manufactured' || style.factory) && (
+          {(style.source === 'third_party_manufactured' || style.factory || (style.source === 'sampling' && !FACTORY_MODE)) && (
             <SpecRow
               label={t('admin.styles.intake.fork.madeByLabel', { defaultValue: 'Made by' })}
-              value={style.factory?.name ?? '—'}
+              value={
+                style.factory?.name ??
+                (style.source === 'sampling' ? t('admin.styles.intake.fork.madeByNone', { defaultValue: 'None' }) : '—')
+              }
             />
           )}
           <SpecRow
@@ -982,7 +988,7 @@ export default function StyleWorkspace() {
         </div>
       </header>
 
-      {style.notSentTo && (
+      {style.notSentTo && canSendToFactory && (
         <div className="flex items-center justify-between gap-3 rounded-md border border-[var(--color-warning,#d97706)] px-4 py-2.5 text-sm">
           <span>{t('admin.styles.workspace.notSentTo', { defaultValue: 'Not at {{factory}} yet', factory: style.notSentTo })}</span>
           <Button
@@ -993,7 +999,7 @@ export default function StyleWorkspace() {
           >
             {busy === 'resend'
               ? t('admin.styles.workspace.resending', { defaultValue: 'Sending…' })
-              : t('admin.styles.workspace.resend', { defaultValue: 'Resend' })}
+              : t('admin.styles.workspace.sendTo', { defaultValue: 'Send to {{factory}}', factory: style.notSentTo })}
           </Button>
         </div>
       )}

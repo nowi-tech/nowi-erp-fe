@@ -141,7 +141,11 @@ export function CoreSpecsEditModal({
   const [collections, setCollections] = useState<Collection[]>([]);
   const boughtIn = style.source === 'third_party_manufactured';
   // A sampling design's factory can change until it has been sent (the BE refuses after).
-  const samplingFactory = !FACTORY_MODE && style.source === 'sampling' && style.remoteStyleId == null;
+  const samplingFactory =
+    !FACTORY_MODE &&
+    style.source === 'sampling' &&
+    (style.lifecycle === 'draft' || style.lifecycle === 'in_sampling') &&
+    style.remoteStyleId == null;
   const [saving, setSaving] = useState(false);
   const [err, setErr] = useState<string | null>(null);
 
