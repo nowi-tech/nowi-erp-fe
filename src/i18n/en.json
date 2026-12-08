@@ -464,7 +464,7 @@
       "pipelineFailed": "Couldn’t add to pipeline. Please try again.",
       "loadError": "Couldn’t load inventory health.",
       "copySku": "Copy SKU",
-      "holdFailed": "Couldn’t update. Please try again.",
+      "updateFailed": "Couldn’t update. Please try again.",
       "createErp": {
         "button": "Create in ERP",
         "title": "Create {{code}} in ERP",

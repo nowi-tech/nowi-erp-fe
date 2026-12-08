@@ -614,7 +614,7 @@ export default function InventoryHealth(): ReactNode {
       );
       flipFlag(styleKey, 'paused', next);
     } catch {
-      toast.show(t('admin.inventoryHealth.holdFailed', { defaultValue: 'Couldn’t update. Please try again.' }), 'error');
+      toast.show(t('admin.inventoryHealth.updateFailed', { defaultValue: 'Couldn’t update. Please try again.' }), 'error');
     }
   };
 
