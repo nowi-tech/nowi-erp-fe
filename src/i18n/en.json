@@ -733,7 +733,7 @@
           "brandNone": "{{app}} (own label)",
           "madeByLabel": "Made by",
           "madeByPick": "Choose a factory…",
-          "madeByOwn": "Gurukul (own)",
+          "madeByNone": "None",
           "brandPick": "Choose a brand…",
           "needsBrandAndFields": "Choose a brand and complete the required fields to submit.",
           "needsFactoryAndFields": "Choose who made it and complete the required fields to submit.",

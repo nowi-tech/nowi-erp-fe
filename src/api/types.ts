@@ -639,6 +639,10 @@ export interface Style {
   /** "Made by" — the factory that makes it (Bought in) or samples a new design. */
   factoryId: number | null;
   factory?: { id: number; name: string } | null;
+  /** The same design's id on the linked instance (Nowi ↔ Khandsa sampling link). */
+  remoteStyleId?: number | null;
+  /** The linked factory this sampling design hasn't reached yet (style page offers Resend). */
+  notSentTo?: string | null;
   /** Whose label it carries — the two 3rd-party paths. */
   brandId: number | null;
   brand?: { id: number; name: string } | null;

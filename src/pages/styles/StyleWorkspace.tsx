@@ -35,6 +35,7 @@ import {
 import ParkDialog from '@/components/styles/ParkDialog';
 import {
   getStyle,
+  resendToFactory,
   parkStyle,
   reviveStyle,
   hardDeleteStyle,
@@ -980,6 +981,22 @@ export default function StyleWorkspace() {
           )}
         </div>
       </header>
+
+      {style.notSentTo && (
+        <div className="flex items-center justify-between gap-3 rounded-md border border-[var(--color-warning,#d97706)] px-4 py-2.5 text-sm">
+          <span>{t('admin.styles.workspace.notSentTo', { defaultValue: 'Not at {{factory}} yet', factory: style.notSentTo })}</span>
+          <Button
+            variant="outline"
+            size="xs"
+            disabled={busy !== null}
+            onClick={() => void doAction('resend', () => resendToFactory(style.id))}
+          >
+            {busy === 'resend'
+              ? t('admin.styles.workspace.resending', { defaultValue: 'Sending…' })
+              : t('admin.styles.workspace.resend', { defaultValue: 'Resend' })}
+          </Button>
+        </div>
+      )}
 
       {/* ── Context band — lifecycle-conditional ──
           in_sampling (+ earlier): progress-stepper band (timeline /

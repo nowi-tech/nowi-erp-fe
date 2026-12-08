@@ -694,12 +694,15 @@ const StyleIntakeForm = forwardRef<StyleIntakeFormHandle, StyleIntakeFormProps>(
     }, [selectedFabric, form.primaryColour]);
 
     // Switching the fork resets the link inputs (style-ref target, 3rd-party
-    // code, factory) so a stale value from another branch never travels on submit.
+    // code) so a stale value from another branch never travels on submit.
     const onForkModeChange = (next: SubmissionForkMode) => {
       setForkMode(next);
       setForkTarget(null);
       setThirdPartyCode('');
-      setForm((f) => ({ ...f, factoryId: null }));
+      // Bought in's maker isn't a sampling factory: drop it moving in or out.
+      if (next === 'third_party_manufactured' || forkMode === 'third_party_manufactured') {
+        setForm((f) => ({ ...f, factoryId: null }));
+      }
       notifyForkModeChange?.(next);
     };
 
@@ -739,6 +742,9 @@ const StyleIntakeForm = forwardRef<StyleIntakeFormHandle, StyleIntakeFormProps>(
     const editsFactory = !showFork && style?.source === 'third_party_manufactured';
     // A sampled design may be made by another factory; a linked one (Khandsa) receives it on save.
     const asksSamplingFactory = showFork && (forkMode === 'new' || forkMode === 'for_brand') && !FACTORY_MODE;
+    // ...and stays editable until it has been sent (the BE refuses after).
+    const editsSamplingFactory =
+      !showFork && !FACTORY_MODE && style?.source === 'sampling' && style.remoteStyleId == null;
 
     // ── What this fork actually needs to be asked ───────────────────
     // A colour variant (spawnColourVariant) and a relive of an IN-SYSTEM
@@ -820,7 +826,8 @@ const StyleIntakeForm = forwardRef<StyleIntakeFormHandle, StyleIntakeFormProps>(
         referenceImageUrl: form.referenceImageUrl,
         // Only where the form shows it, so a brand left on another fork never travels.
         brandId: asksBrand || editsBrand ? form.brandId : undefined,
-        factoryId: isThirdParty || editsFactory || asksSamplingFactory ? form.factoryId : undefined,
+        factoryId:
+          isThirdParty || editsFactory || asksSamplingFactory || editsSamplingFactory ? form.factoryId : undefined,
       };
       // Source only travels on create. PATCH already knows it.
       if (!isEdit) base.source = source;
@@ -1263,8 +1270,8 @@ const StyleIntakeForm = forwardRef<StyleIntakeFormHandle, StyleIntakeFormProps>(
               )}
               {editsBrand && brandField(false)}
               {editsFactory && factoryField(false)}
-              {asksSamplingFactory &&
-                factoryField(false, t('admin.styles.intake.fork.madeByOwn', { defaultValue: 'Gurukul (own)' }))}
+              {(asksSamplingFactory || editsSamplingFactory) &&
+                factoryField(false, t('admin.styles.intake.fork.madeByNone', { defaultValue: 'None' }))}
               <div>
                 <Label>
                   {t('admin.styles.intake.primaryColour')}

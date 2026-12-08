@@ -179,6 +179,12 @@ export async function getStyle(styleId: number | string): Promise<Style> {
   return res.data;
 }
 
+/** Resends a sampling design its linked factory (Khandsa) hasn't got. */
+export async function resendToFactory(id: number): Promise<Style> {
+  const res = await apiClient.post<Style>(`/api/styles/${id}/send-to-factory`);
+  return res.data;
+}
+
 export async function getStyleOptions(): Promise<StyleOptions> {
   const res = await apiClient.get<StyleOptions>('/api/styles/options');
   return res.data;
