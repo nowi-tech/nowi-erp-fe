@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { FACTORY_MODE } from '@/lib/instance';
 
 import { Button } from '@/components/ui/button';
 import { Dialog } from '@/components/ui/dialog';
@@ -139,6 +140,12 @@ export function CoreSpecsEditModal({
   const [categories, setCategories] = useState<CategoryWithStyleCode[]>([]);
   const [collections, setCollections] = useState<Collection[]>([]);
   const boughtIn = style.source === 'third_party_manufactured';
+  // A sampling design's factory can change until it has been sent (the BE refuses after).
+  const samplingFactory =
+    !FACTORY_MODE &&
+    style.source === 'sampling' &&
+    (style.lifecycle === 'draft' || style.lifecycle === 'in_sampling') &&
+    style.remoteStyleId == null;
   const [saving, setSaving] = useState(false);
   const [err, setErr] = useState<string | null>(null);
 
@@ -204,7 +211,7 @@ export function CoreSpecsEditModal({
         collectionId: form.collectionId ?? undefined,
         fabricId: form.fabricId,
         brandId: form.brandId,
-        ...(boughtIn ? { factoryId: form.factoryId } : {}),
+        ...(boughtIn || samplingFactory ? { factoryId: form.factoryId } : {}),
         primaryColour: form.primaryColour.trim() || null,
         samplingTimeline: form.samplingTimeline.trim() || null,
         referenceLink: form.referenceLink.trim() || null,
@@ -322,7 +329,7 @@ export function CoreSpecsEditModal({
             />
           </div>
         )}
-        {boughtIn && (
+        {(boughtIn || samplingFactory) && (
           <div>
             <Label>{t('admin.styles.intake.fork.madeByLabel', { defaultValue: 'Made by' })}</Label>
             <PartyPicker
@@ -330,6 +337,7 @@ export function CoreSpecsEditModal({
               value={form.factoryId}
               onChange={(factoryId) => setForm((f) => ({ ...f, factoryId }))}
               current={style.factory}
+              noneLabel={samplingFactory ? t('admin.styles.intake.fork.madeByNone', { defaultValue: 'None' }) : undefined}
             />
           </div>
         )}
