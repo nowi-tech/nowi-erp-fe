@@ -693,13 +693,13 @@ const StyleIntakeForm = forwardRef<StyleIntakeFormHandle, StyleIntakeFormProps>(
       );
     }, [selectedFabric, form.primaryColour]);
 
-    // Switching the fork is a hard reset of BOTH link inputs (the style-ref
-    // target and the 3rd-party code) so a stale value from another branch can
-    // never travel on submit.
+    // Switching the fork resets the link inputs (style-ref target, 3rd-party
+    // code, factory) so a stale value from another branch never travels on submit.
     const onForkModeChange = (next: SubmissionForkMode) => {
       setForkMode(next);
       setForkTarget(null);
       setThirdPartyCode('');
+      setForm((f) => ({ ...f, factoryId: null }));
       notifyForkModeChange?.(next);
     };
 
@@ -737,8 +737,8 @@ const StyleIntakeForm = forwardRef<StyleIntakeFormHandle, StyleIntakeFormProps>(
       (style?.source === 'third_party_manufactured' || style?.brandId != null);
     // Bought in records which factory made it.
     const editsFactory = !showFork && style?.source === 'third_party_manufactured';
-    // A new design may be sampled by another factory; a linked one (Khandsa) receives it on save.
-    const asksSamplingFactory = showFork && forkMode === 'new' && !FACTORY_MODE;
+    // A sampled design may be made by another factory; a linked one (Khandsa) receives it on save.
+    const asksSamplingFactory = showFork && (forkMode === 'new' || forkMode === 'for_brand') && !FACTORY_MODE;
 
     // ── What this fork actually needs to be asked ───────────────────
     // A colour variant (spawnColourVariant) and a relive of an IN-SYSTEM
@@ -932,7 +932,7 @@ const StyleIntakeForm = forwardRef<StyleIntakeFormHandle, StyleIntakeFormProps>(
       </div>
     );
 
-    const factoryField = (required: boolean) => (
+    const factoryField = (required: boolean, noneLabel?: string) => (
       <div>
         <Label>
           {t('admin.styles.intake.fork.madeByLabel', { defaultValue: 'Made by' })}
@@ -943,6 +943,7 @@ const StyleIntakeForm = forwardRef<StyleIntakeFormHandle, StyleIntakeFormProps>(
           value={form.factoryId}
           onChange={(id) => set('factoryId', id)}
           current={style?.factory}
+          noneLabel={noneLabel}
         />
       </div>
     );
@@ -1261,7 +1262,9 @@ const StyleIntakeForm = forwardRef<StyleIntakeFormHandle, StyleIntakeFormProps>(
                 </div>
               )}
               {editsBrand && brandField(false)}
-              {(editsFactory || asksSamplingFactory) && factoryField(false)}
+              {editsFactory && factoryField(false)}
+              {asksSamplingFactory &&
+                factoryField(false, t('admin.styles.intake.fork.madeByOwn', { defaultValue: 'Gurukul (own)' }))}
               <div>
                 <Label>
                   {t('admin.styles.intake.primaryColour')}

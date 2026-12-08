@@ -6,7 +6,7 @@ import { getBrands } from '@/api/brands';
 import { getFactories } from '@/api/vendors';
 import { useQuickAddParty } from './useQuickAddParty';
 
-/** Stands in for "no brand" (Nowi's own label) — Combobox values can't be null. */
+/** Stands in for "none" (Nowi's own label / own factory) — Combobox values can't be null. */
 const NOWI = 0;
 
 interface Props {
@@ -15,12 +15,14 @@ interface Props {
   onChange: (id: number | null) => void;
   /** Brand pickers where no brand is a valid answer list "NOWI (own label)" for it. */
   nowiOption?: boolean;
+  /** Lists an empty choice under this label, e.g. "Gurukul (own)" on a factory picker. */
+  noneLabel?: string;
   /** The saved party, kept listed even if it has since been deactivated. */
   current?: { id: number; name: string } | null;
 }
 
 /** Brand / "Made by" picker with "+ Add": a new name is saved as a party with this role. */
-export function PartyPicker({ role, value, onChange, nowiOption = false, current }: Props) {
+export function PartyPicker({ role, value, onChange, nowiOption = false, noneLabel, current }: Props) {
   const { t } = useTranslation();
   const toast = useToast();
   const [parties, setParties] = useState<{ id: number; name: string }[]>([]);
@@ -55,6 +57,7 @@ export function PartyPicker({ role, value, onChange, nowiOption = false, current
     value,
   );
 
+  const none = noneLabel ?? (nowiOption ? t('admin.styles.intake.fork.brandNone') : null);
   const label =
     role === 'brand'
       ? t('admin.styles.intake.fork.brandLabel')
@@ -62,9 +65,9 @@ export function PartyPicker({ role, value, onChange, nowiOption = false, current
 
   return (
     <Combobox<number>
-      value={value ?? (nowiOption ? NOWI : null)}
+      value={value ?? (none ? NOWI : null)}
       options={[
-        ...(nowiOption ? [{ value: NOWI, label: t('admin.styles.intake.fork.brandNone') }] : []),
+        ...(none ? [{ value: NOWI, label: none }] : []),
         ...(current && !parties.some((p) => p.id === current.id) ? [current] : []).map((p) => ({
           value: p.id,
           label: p.name,
