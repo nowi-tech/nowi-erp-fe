@@ -1,6 +1,6 @@
 // Hand-written minimal types. Will be regenerated from BE OpenAPI via `pnpm gen:api`.
 
-// Mirrors the BE Prisma `UserRole` enum (12 values). Kept in sync with
+// Mirrors the BE Prisma `UserRole` enum (14 values). Kept in sync with
 // `nowi-erp-api` schema.prisma + the FE role sets in `lib/userRoles.ts`.
 export type UserRole =
   | 'admin'
