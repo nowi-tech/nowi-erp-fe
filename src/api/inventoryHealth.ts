@@ -13,7 +13,7 @@ export type Aging = 'active' | 'slow' | 'dead';
 /** Every list lens the server accepts: urgency tiers + aging + new arrivals.
  *  `out` = every size gone; `cut` = only some (a broken size ladder). */
 export type FilterKey =
-  | 'all' | 'out' | 'cut' | 'critical' | 'watch' | 'slow' | 'dead' | 'new' | 'pending' | 'disabled' | 'paused';
+  | 'all' | 'out' | 'cut' | 'critical' | 'watch' | 'slow' | 'dead' | 'new' | 'disabled' | 'paused';
 
 /** One size row (per SKU). */
 export interface InventorySize {
@@ -115,9 +115,6 @@ export interface InventoryStyle {
   cancelRate: number | null;
   /** Manually marked discontinued — still shown, but forced to the bottom. */
   discontinued: boolean;
-  /** Waiting on Myntra seller approval — unsellable, so hidden from every lens
-   *  but `pending`, where it can be brought back. */
-  pendingApproval: boolean;
   /** An admin paused tracking it: off every tab but Paused and out of every count. */
   paused: boolean;
   /** Maps to a style we own. False = search-only row, counted nowhere. */
@@ -149,8 +146,6 @@ export interface InventoryKpis {
   dead: number;
   /** Recently-live styles (per-style). */
   newArrivals: number;
-  /** Styles held back for Myntra seller approval (per-style). */
-  pendingApproval: number;
   /** Manually disabled styles. Off every other tab including All styles, so the
    *  Disabled tab is the only way back to one. */
   disabled: number;
@@ -227,11 +222,6 @@ export function setStyleDiscontinued(styleKey: string, discontinued: boolean): P
 /** Pause / resume tracking one product (by styleKey). */
 export function setStylePaused(styleKey: string, paused: boolean): Promise<void> {
   return apiClient.post('/api/inventory-health/paused', { styleKey, paused }).then(() => undefined);
-}
-
-/** Mark / unmark one product (by styleKey) as awaiting Myntra seller approval. */
-export function setStylePendingApproval(styleKey: string, pending: boolean): Promise<void> {
-  return apiClient.post('/api/inventory-health/pending-approval', { styleKey, pending }).then(() => undefined);
 }
 
 export interface StyleDetails {

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { SortHeader } from '@/components/ui/sort-header';
 import { useTranslation } from 'react-i18next';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
-import { RefreshCw, ArrowUp, ArrowDown, ArrowUpRight, Minus, Ban, RotateCcw, X, Sparkles, Copy, Check, Factory, Clock, CheckCircle2, Plus, Pause, Play, MessageSquare } from 'lucide-react';
+import { RefreshCw, ArrowUp, ArrowDown, ArrowUpRight, Minus, Ban, RotateCcw, X, Sparkles, Copy, Check, Factory, Plus, Pause, Play, MessageSquare } from 'lucide-react';
 import { apiErrorMessage } from '@/api/apiClient';
 import { MyntraUploadButton } from '@/components/admin/MyntraUploadButton';
 import { FabricPill, StyleDetailPanel, returnTone, TONE_CHIP, TONE_TEXT } from '@/components/admin/StyleDetailPanel';
@@ -35,7 +35,6 @@ import { QueueTabs, type QueueTab } from '@/components/styles/StyleQueueTable';
 import {
   getInventoryHealth,
   setStyleDiscontinued,
-  setStylePendingApproval,
   setStylePaused,
   type Aging,
   type FilterKey,
@@ -103,17 +102,15 @@ const PRESET_SORT: Record<Exclude<SortPreset, 'default'>, SortKey> = {
 
 const PAGE_SIZE = 50;
 
-type StyleFlag = 'discontinued' | 'paused' | 'pendingApproval';
-const FLAG_TAB: Record<StyleFlag, FilterKey> = { discontinued: 'disabled', paused: 'paused', pendingApproval: 'pending' };
+type StyleFlag = 'discontinued' | 'paused';
+const FLAG_TAB: Record<StyleFlag, FilterKey> = { discontinued: 'disabled', paused: 'paused' };
 
 /** Whether flipping a flag takes the style off the current tab — mirrors the BE `shapePage` filters. */
 function leavesTab(flag: StyleFlag, next: boolean, filter: FilterKey, searching: boolean): boolean {
   if (filter === FLAG_TAB[flag]) return !next;
-  // A search reaches hidden styles on every tab but the three exact lists.
+  // A search reaches hidden styles on every tab but the exact lists.
   if (!next || (searching && !Object.values(FLAG_TAB).includes(filter))) return false;
-  if (flag === 'discontinued') return filter !== 'pending' && filter !== 'paused';
-  if (flag === 'pendingApproval') return filter !== 'paused';
-  return true;
+  return flag !== 'discontinued' || filter !== 'paused';
 }
 
 function fmtN(n: number): string {
@@ -249,9 +246,6 @@ export default function InventoryHealth(): ReactNode {
     setSearchText('');
   };
   const { user } = useAuth();
-  // Holding a style for Myntra approval — the sampling desk's call.
-  const canManage = hasAnyRole(user, ['admin', 'sampling_editor']);
-  // Disabling a style is the owner's alone — narrower than the hold button beside it.
   const canDisable = hasAnyRole(user, STYLE_DISABLE_ROLES);
   const canCreateErp = hasAnyRole(user, APPROVER_ROLES);
   const canPause = hasAnyRole(user, ADMIN_ROLES);
@@ -287,8 +281,6 @@ export default function InventoryHealth(): ReactNode {
   const canProduce = hasAnyRole(user, PRODUCTION_WRITE_ROLES);
   // Pending disable/enable confirmation (per style).
   const [confirmDisc, setConfirmDisc] = useState<{ styleKey: string; next: boolean } | null>(null);
-  // Seller-approval hold confirmation (per style).
-  const [confirmHold, setConfirmHold] = useState<{ styleKey: string; next: boolean } | null>(null);
   const [confirmPause, setConfirmPause] = useState<{ styleKey: string; next: boolean } | null>(null);
   // Style queued for the "add to pipeline" dialog (quantities are editable there).
   const [produceTarget, setProduceTarget] = useState<StartProductionTarget | null>(null);
@@ -622,29 +614,7 @@ export default function InventoryHealth(): ReactNode {
       );
       flipFlag(styleKey, 'paused', next);
     } catch {
-      toast.show(t('admin.inventoryHealth.holdFailed', { defaultValue: 'Couldn’t update. Please try again.' }), 'error');
-    }
-  };
-
-  // Confirm → hold the style for seller approval (or release it), then update its card.
-  const onConfirmHold = async (): Promise<void> => {
-    if (!confirmHold) return;
-    const { styleKey, next } = confirmHold;
-    setConfirmHold(null);
-    try {
-      await setStylePendingApproval(styleKey, next);
-      toast.show(
-        next
-          ? t('admin.inventoryHealth.holdDone', { defaultValue: 'Moved to pending approval.' })
-          : t('admin.inventoryHealth.releaseDone', { defaultValue: 'Back on the list.' }),
-        'success',
-      );
-      flipFlag(styleKey, 'pendingApproval', next);
-    } catch {
-      toast.show(
-        t('admin.inventoryHealth.holdFailed', { defaultValue: 'Couldn’t update. Please try again.' }),
-        'error',
-      );
+      toast.show(t('admin.inventoryHealth.updateFailed', { defaultValue: 'Couldn’t update. Please try again.' }), 'error');
     }
   };
 
@@ -703,11 +673,7 @@ export default function InventoryHealth(): ReactNode {
         { key: 'critical', label: t('admin.inventoryHealth.tab.critical', { defaultValue: 'Critical' }), count: shown(kpis.critical) },
         { key: 'slow', label: t('admin.inventoryHealth.tab.slow', { defaultValue: 'Slow-movers' }), count: shown(kpis.slow) },
         { key: 'dead', label: t('admin.inventoryHealth.tab.dead', { defaultValue: 'Dead stock' }), count: shown(kpis.dead) },
-        // Held for seller approval — unsellable, so off every other lens. This is
-        // the only way back to them.
-        { key: 'pending', label: t('admin.inventoryHealth.tab.pending', { defaultValue: 'Pending approval' }), count: shown(kpis.pendingApproval) },
-        // Same idea for products you switched off: they count nowhere else, so
-        // without this tab a disabled style could never be found again.
+        // Products you switched off count nowhere else, so this tab is the way back to them.
         { key: 'disabled', label: t('admin.inventoryHealth.tab.disabled', { defaultValue: 'Disabled' }), count: shown(kpis.disabled) },
         { key: 'paused', label: t('admin.inventoryHealth.tab.paused', { defaultValue: 'Paused' }), count: shown(kpis.paused) },
         // "What's new" is a sort preset (it reorders whichever lens is in focus),
@@ -972,7 +938,6 @@ export default function InventoryHealth(): ReactNode {
                         style={style}
                         imageUrl={img}
                         dates={trendDates}
-                        canManage={canManage}
                         canDisable={canDisable}
                         canProduce={canProduce}
                         canCreateErp={canCreateErp}
@@ -980,9 +945,7 @@ export default function InventoryHealth(): ReactNode {
                         dimPaused={filter !== 'paused'}
                         onRequestPause={(styleKey, next) => setConfirmPause({ styleKey, next })}
                         onCreateErp={() => setCreateFor(style)}
-                        dimPending={filter !== 'pending'}
                         onRequestDiscontinue={(styleKey, next) => setConfirmDisc({ styleKey, next })}
-                        onRequestHold={(styleKey, next) => setConfirmHold({ styleKey, next })}
                         onProduce={() => openProduce(style, img)}
                         onOpenDetails={() => showDetail(style)}
                         onOpenPipeline={
@@ -1122,34 +1085,6 @@ export default function InventoryHealth(): ReactNode {
         onConfirm={() => void onConfirmPause()}
         onCancel={() => setConfirmPause(null)}
       />
-      <ConfirmDialog
-        open={confirmHold != null}
-        title={
-          confirmHold?.next
-            ? t('admin.inventoryHealth.holdTitle', { defaultValue: 'Hold for seller approval?' })
-            : t('admin.inventoryHealth.releaseTitle', { defaultValue: 'Mark approved?' })
-        }
-        message={
-          confirmHold?.next
-            ? t('admin.inventoryHealth.holdMsg', {
-                defaultValue:
-                  '“{{style}}” leaves the forecast and the production queue until it is approved. You’ll find it under Pending approval.',
-                style: confirmHold?.styleKey ?? '',
-              })
-            : t('admin.inventoryHealth.releaseMsg', {
-                defaultValue: '“{{style}}” goes back on the list and can be produced again.',
-                style: confirmHold?.styleKey ?? '',
-              })
-        }
-        confirmLabel={
-          confirmHold?.next
-            ? t('admin.inventoryHealth.holdConfirm', { defaultValue: 'Hold' })
-            : t('admin.inventoryHealth.releaseConfirm', { defaultValue: 'Mark approved' })
-        }
-        cancelLabel={t('common.cancel', { defaultValue: 'Cancel' })}
-        onConfirm={() => void onConfirmHold()}
-        onCancel={() => setConfirmHold(null)}
-      />
 
       {/* Add to pipeline — the same dialog the dashboard starts production from. */}
       <StartProductionDialog
@@ -1194,7 +1129,6 @@ function StyleGroup({
   style,
   imageUrl,
   dates,
-  canManage,
   canDisable,
   canProduce,
   canCreateErp,
@@ -1202,9 +1136,7 @@ function StyleGroup({
   dimPaused,
   onRequestPause,
   onCreateErp,
-  dimPending,
   onRequestDiscontinue,
-  onRequestHold,
   onProduce,
   onOpenDetails,
   onOpenPipeline,
@@ -1213,7 +1145,6 @@ function StyleGroup({
   style: InventoryStyle;
   imageUrl: string | null;
   dates: string[];
-  canManage: boolean;
   canDisable: boolean;
   canProduce: boolean;
   canCreateErp: boolean;
@@ -1222,10 +1153,7 @@ function StyleGroup({
   dimPaused: boolean;
   onRequestPause: (styleKey: string, next: boolean) => void;
   onCreateErp: () => void;
-  /** Pending rows are the list on their own tab; elsewhere they only arrive via search. */
-  dimPending: boolean;
   onRequestDiscontinue: (styleKey: string, next: boolean) => void;
-  onRequestHold: (styleKey: string, next: boolean) => void;
   onProduce: () => void;
   onOpenDetails: () => void;
   /** Opens the Production page on that tab for this style; absent without pipeline access. */
@@ -1246,7 +1174,7 @@ function StyleGroup({
   return (
     <div
       className={`overflow-hidden rounded-[var(--radius-md)] border border-neutral-200 bg-white shadow-sm ${
-        style.discontinued || !listed || (style.pendingApproval && dimPending) || (style.paused && dimPaused) ? 'opacity-60' : ''
+        style.discontinued || !listed || (style.paused && dimPaused) ? 'opacity-60' : ''
       }`}
     >
       {/* Style header — product image + code + status pills, over its (always
@@ -1293,12 +1221,6 @@ function StyleGroup({
               <span className="inline-flex items-center gap-1 rounded border border-neutral-300 bg-neutral-100 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-neutral-600">
                 <Pause size={10} />
                 {t('admin.inventoryHealth.pausedBadge', { defaultValue: 'paused' })}
-              </span>
-            )}
-            {style.pendingApproval && (
-              <span className="inline-flex items-center gap-1 rounded border border-amber-200 bg-amber-50 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-amber-700">
-                <Clock size={10} />
-                {t('admin.inventoryHealth.pendingBadge', { defaultValue: 'pending approval' })}
               </span>
             )}
             {(pipelineTotal > 0 || style.inPlanning) && (() => {
@@ -1380,7 +1302,7 @@ function StyleGroup({
             {t('admin.inventoryHealth.createErp.button', { defaultValue: 'Create in ERP' })}
           </button>
         )}
-        {canProduce && listed && !style.discontinued && !style.pendingApproval && !style.paused && (
+        {canProduce && listed && !style.discontinued && !style.paused && (
           <button
             type="button"
             onClick={onProduce}
@@ -1388,29 +1310,6 @@ function StyleGroup({
           >
             <Factory size={13} />
             {t('admin.inventoryHealth.addToPipeline', { defaultValue: 'Add to pipeline' })}
-          </button>
-        )}
-        {canManage && listed && (
-          <button
-            type="button"
-            onClick={() => onRequestHold(style.styleKey, !style.pendingApproval)}
-            className={`inline-flex shrink-0 items-center gap-1 rounded-md border px-2.5 py-1.5 text-xs font-semibold transition ${
-              style.pendingApproval
-                ? 'border-emerald-200 text-emerald-700 hover:bg-emerald-50'
-                : 'border-amber-200 text-amber-700 hover:bg-amber-50'
-            }`}
-          >
-            {style.pendingApproval ? (
-              <>
-                <CheckCircle2 size={13} />
-                {t('admin.inventoryHealth.release', { defaultValue: 'Approved' })}
-              </>
-            ) : (
-              <>
-                <Clock size={13} />
-                {t('admin.inventoryHealth.hold', { defaultValue: 'Hold for approval' })}
-              </>
-            )}
           </button>
         )}
         {canPause && (listed || (style.paused && !style.superseded)) && (

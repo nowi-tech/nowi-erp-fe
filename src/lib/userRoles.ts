@@ -209,10 +209,8 @@ export const PRODUCTION_FLOOR_CANCEL_ROLES: readonly UserRole[] = ['super_admin'
 /** Seeing cancelled lots, narrower than cancelling — mirrors the BE `PRODUCTION_CANCELLED_VIEW_ROLES`. */
 export const PRODUCTION_CANCELLED_VIEW_ROLES: readonly UserRole[] = ['super_admin', 'admin'];
 
-/** Disabling a style on Inventory Health — the owner only; mirrors BE `DISABLE`
- *  in inventory-health.controller.ts. Deliberately narrower than the hold /
- *  pending-approval buttons beside it, which stay with the sampling desk. */
-export const STYLE_DISABLE_ROLES: readonly UserRole[] = ['super_admin'];
+/** Disabling a style on Inventory Health; mirrors BE `STYLE_DISABLE_ROLES` in roles.constants.ts. */
+export const STYLE_DISABLE_ROLES: readonly UserRole[] = ['admin', 'super_admin'];
 
 /** Voiding a dispatch challan — mirrors BE `CANCEL` in production-dispatch.controller.ts. */
 export const CHALLAN_CANCEL_ROLES: readonly UserRole[] = ['admin', 'production_lead'];
