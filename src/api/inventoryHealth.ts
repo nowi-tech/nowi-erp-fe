@@ -212,14 +212,14 @@ export function getInventoryHealth(params: InventoryHealthParams = {}): Promise<
   return apiClient.get<InventoryHealthResponse>('/api/inventory-health', { params: q }).then((r) => r.data);
 }
 
-/** Mark / unmark a product (by styleKey) discontinued — sinks it to the bottom. */
-export function setStyleDiscontinued(styleKey: string, discontinued: boolean): Promise<void> {
-  return apiClient.post('/api/inventory-health/discontinued', { styleKey, discontinued }).then(() => undefined);
+/** Mark / unmark products (by styleKey) discontinued — sinks them to the bottom. All or none. */
+export function setStylesDiscontinued(styleKeys: string[], discontinued: boolean): Promise<void> {
+  return apiClient.post('/api/inventory-health/discontinued/bulk', { styleKeys, discontinued }).then(() => undefined);
 }
 
-/** Pause / resume tracking one product (by styleKey). */
-export function setStylePaused(styleKey: string, paused: boolean): Promise<void> {
-  return apiClient.post('/api/inventory-health/paused', { styleKey, paused }).then(() => undefined);
+/** Pause / resume tracking products (by styleKey). All or none. */
+export function setStylesPaused(styleKeys: string[], paused: boolean): Promise<void> {
+  return apiClient.post('/api/inventory-health/paused/bulk', { styleKeys, paused }).then(() => undefined);
 }
 
 export interface StyleDetails {

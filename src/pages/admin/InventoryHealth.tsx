@@ -10,6 +10,7 @@ import { SearchInput } from '@/components/ui/search-input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useToast } from '@/components/ui/toast';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
+import { Button } from '@/components/ui/button';
 import { DateRangePicker } from '@/components/ui/DateRangePicker';
 import {
   FilterRail,
@@ -34,8 +35,8 @@ import { CARD_SHELL, Sparkline as TrendChart } from '@/components/admin/kpiPrimi
 import { QueueTabs, type QueueTab } from '@/components/styles/StyleQueueTable';
 import {
   getInventoryHealth,
-  setStyleDiscontinued,
-  setStylePaused,
+  setStylesDiscontinued,
+  setStylesPaused,
   type Aging,
   type FilterKey,
   type InventoryHealthResponse,
@@ -279,9 +280,10 @@ export default function InventoryHealth(): ReactNode {
   // Sending a style to the pipeline is a production action — a different set
   // (the page itself is open to every production reader).
   const canProduce = hasAnyRole(user, PRODUCTION_WRITE_ROLES);
-  // Pending disable/enable confirmation (per style).
-  const [confirmDisc, setConfirmDisc] = useState<{ styleKey: string; next: boolean } | null>(null);
-  const [confirmPause, setConfirmPause] = useState<{ styleKey: string; next: boolean } | null>(null);
+  // Pending disable/enable or pause/resume, for one style or the ticked ones.
+  const [confirmFlag, setConfirmFlag] = useState<{ flag: StyleFlag; keys: string[]; next: boolean } | null>(null);
+  const [flagBusy, setFlagBusy] = useState(false);
+  const [selected, setSelected] = useState<Set<string>>(new Set());
   // Style queued for the "add to pipeline" dialog (quantities are editable there).
   const [produceTarget, setProduceTarget] = useState<StartProductionTarget | null>(null);
   const [produceBusy, setProduceBusy] = useState(false);
@@ -344,6 +346,7 @@ export default function InventoryHealth(): ReactNode {
     setLoading(true);
     setError(false);
     setLoadMoreError(false);
+    setSelected(new Set());
     loadingMoreRef.current = false;
     load(0)
       .then((d) => {
@@ -366,13 +369,14 @@ export default function InventoryHealth(): ReactNode {
       });
   }, [load, reloadTick, kpiScope]);
 
-  // A button changed one style: update its card in place, then refresh only the counts.
-  const patchStyle = (styleKey: string, patch: Partial<InventoryStyle>, leaves: boolean): void => {
+  // A button changed some styles: update their cards in place, then refresh only the counts.
+  const patchStyles = (keys: string[], patch: Partial<InventoryStyle>, leaves: boolean): void => {
+    const hit = new Set(keys);
     if (leaves) {
-      setStyles((prev) => prev.filter((s) => s.styleKey !== styleKey));
-      setTotal((n) => Math.max(0, n - 1));
+      setStyles((prev) => prev.filter((s) => !hit.has(s.styleKey)));
+      setTotal((n) => Math.max(0, n - hit.size));
     } else {
-      setStyles((prev) => prev.map((s) => (s.styleKey === styleKey ? { ...s, ...patch } : s)));
+      setStyles((prev) => prev.map((s) => (hit.has(s.styleKey) ? { ...s, ...patch } : s)));
     }
     const my = reqRef.current;
     load(0)
@@ -384,8 +388,21 @@ export default function InventoryHealth(): ReactNode {
       .catch(() => {});
   };
   const searching = debouncedSearch.trim() !== '';
-  const flipFlag = (styleKey: string, flag: StyleFlag, next: boolean): void =>
-    patchStyle(styleKey, { [flag]: next }, leavesTab(flag, next, filter, searching));
+  const canBulk = canPause || canDisable;
+  // Older versions are search-only and carry no actions.
+  const selectable = canBulk ? styles.filter((s) => !s.superseded) : [];
+  // Count only ticked cards still on screen; a reload can replace the list under the ticks.
+  const picked = selectable.filter((s) => selected.has(s.styleKey)).map((s) => s.styleKey);
+  const allSelected = selectable.length > 0 && picked.length === selectable.length;
+  const toggleSelect = (key: string): void =>
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (!next.delete(key)) next.add(key);
+      return next;
+    });
+  // On a flag's own tab the action undoes it (Resume / Enable).
+  const askBulk = (flag: StyleFlag): void =>
+    setConfirmFlag({ flag, keys: picked, next: filter !== FLAG_TAB[flag] });
 
   // Append the next page when the sentinel scrolls into view.
   const loadMore = useCallback(() => {
@@ -577,44 +594,32 @@ export default function InventoryHealth(): ReactNode {
     [navigate],
   );
 
-  // Confirm → mark/unmark the product discontinued, then update its card.
-  const onConfirmDiscontinue = async (): Promise<void> => {
-    if (!confirmDisc) return;
-    const { styleKey, next } = confirmDisc;
-    setConfirmDisc(null);
+  // Confirm → set the flag on every chosen style in one call, then update their cards.
+  const onConfirmFlag = async (): Promise<void> => {
+    if (!confirmFlag) return;
+    const { flag, keys, next } = confirmFlag;
+    setFlagBusy(true);
     try {
-      await setStyleDiscontinued(styleKey, next);
+      await (flag === 'paused' ? setStylesPaused(keys, next) : setStylesDiscontinued(keys, next));
       toast.show(
-        next
-          ? t('admin.inventoryHealth.discontinuedDone', { defaultValue: 'Product disabled.' })
-          : t('admin.inventoryHealth.restoredDone', { defaultValue: 'Product enabled.' }),
+        keys.length > 1
+          ? t('admin.inventoryHealth.bulkDone', { defaultValue: '{{n}} styles updated.', n: keys.length })
+          : flag === 'paused'
+            ? next
+              ? t('admin.inventoryHealth.pauseDone', { defaultValue: 'Tracking paused.' })
+              : t('admin.inventoryHealth.resumeDone', { defaultValue: 'Back on the list.' })
+            : next
+              ? t('admin.inventoryHealth.discontinuedDone', { defaultValue: 'Product disabled.' })
+              : t('admin.inventoryHealth.restoredDone', { defaultValue: 'Product enabled.' }),
         'success',
       );
-      flipFlag(styleKey, 'discontinued', next);
-    } catch {
-      toast.show(
-        t('admin.inventoryHealth.discontinueFailed', { defaultValue: 'Couldn’t update. Please try again.' }),
-        'error',
-      );
-    }
-  };
-
-  // Confirm → pause tracking the style (or resume it), then update its card.
-  const onConfirmPause = async (): Promise<void> => {
-    if (!confirmPause) return;
-    const { styleKey, next } = confirmPause;
-    setConfirmPause(null);
-    try {
-      await setStylePaused(styleKey, next);
-      toast.show(
-        next
-          ? t('admin.inventoryHealth.pauseDone', { defaultValue: 'Tracking paused.' })
-          : t('admin.inventoryHealth.resumeDone', { defaultValue: 'Back on the list.' }),
-        'success',
-      );
-      flipFlag(styleKey, 'paused', next);
-    } catch {
-      toast.show(t('admin.inventoryHealth.updateFailed', { defaultValue: 'Couldn’t update. Please try again.' }), 'error');
+      patchStyles(keys, { [flag]: next }, leavesTab(flag, next, filter, searching));
+      setSelected((prev) => new Set([...prev].filter((k) => !keys.includes(k))));
+      setConfirmFlag(null);
+    } catch (e) {
+      toast.show(apiErrorMessage(e) ?? t('admin.inventoryHealth.updateFailed', { defaultValue: 'Couldn’t update. Please try again.' }), 'error');
+    } finally {
+      setFlagBusy(false);
     }
   };
 
@@ -650,7 +655,7 @@ export default function InventoryHealth(): ReactNode {
       await createBatch(body);
       setProduceTarget(null);
       toast.show(t('admin.inventoryHealth.pipelineDone', { defaultValue: 'Added to pipeline.' }), 'success');
-      if (styleKey) patchStyle(styleKey, { inPlanning: true }, false);
+      if (styleKey) patchStyles([styleKey], { inPlanning: true }, false);
     } catch {
       toast.show(
         t('admin.inventoryHealth.pipelineFailed', { defaultValue: 'Couldn’t add to pipeline. Please try again.' }),
@@ -880,6 +885,42 @@ export default function InventoryHealth(): ReactNode {
                   onChange={setSearchText}
                   placeholder={t('admin.inventoryHealth.search', { defaultValue: 'Search style, size or name…' })}
                 />
+                {selectable.length > 0 && (
+                  <label className="flex items-center gap-2 text-[12px] font-medium text-[var(--color-muted-foreground)]">
+                    <input
+                      type="checkbox"
+                      className="h-4 w-4 accent-[var(--color-primary)]"
+                      checked={allSelected}
+                      disabled={flagBusy}
+                      onChange={() => setSelected(allSelected ? new Set() : new Set(selectable.map((s) => s.styleKey)))}
+                    />
+                    {t('admin.inventoryHealth.selectAll', { defaultValue: 'Select all' })}
+                  </label>
+                )}
+                {picked.length > 0 && (
+                  <div className="flex items-center gap-2">
+                    <span className="text-[12px] font-semibold tabular-nums">
+                      {t('admin.inventoryHealth.selectedN', { defaultValue: '{{n}} selected', n: picked.length })}
+                    </span>
+                    {canPause && (
+                      <Button size="sm" variant="outline" disabled={flagBusy} onClick={() => askBulk('paused')}>
+                        {filter === 'paused'
+                          ? t('admin.inventoryHealth.resumeConfirm', { defaultValue: 'Resume' })
+                          : t('admin.inventoryHealth.pauseConfirm', { defaultValue: 'Pause' })}
+                      </Button>
+                    )}
+                    {canDisable && (
+                      <Button size="sm" variant="outline" disabled={flagBusy} onClick={() => askBulk('discontinued')}>
+                        {filter === 'disabled'
+                          ? t('admin.inventoryHealth.restoreConfirm', { defaultValue: 'Enable' })
+                          : t('admin.inventoryHealth.discontinueConfirm', { defaultValue: 'Disable' })}
+                      </Button>
+                    )}
+                    <Button size="sm" variant="ghost" disabled={flagBusy} onClick={() => setSelected(new Set())}>
+                      {t('common.clear', { defaultValue: 'Clear' })}
+                    </Button>
+                  </div>
+                )}
                 <span className="ml-auto shrink-0 text-[12px] tabular-nums text-[var(--color-muted-foreground)]">
                   {loading ? (
                     <Skeleton className="inline-block h-3.5 w-16 rounded align-middle" />
@@ -943,9 +984,11 @@ export default function InventoryHealth(): ReactNode {
                         canCreateErp={canCreateErp}
                         canPause={canPause}
                         dimPaused={filter !== 'paused'}
-                        onRequestPause={(styleKey, next) => setConfirmPause({ styleKey, next })}
+                        onRequestPause={(styleKey, next) => setConfirmFlag({ flag: 'paused', keys: [styleKey], next })}
                         onCreateErp={() => setCreateFor(style)}
-                        onRequestDiscontinue={(styleKey, next) => setConfirmDisc({ styleKey, next })}
+                        onRequestDiscontinue={(styleKey, next) => setConfirmFlag({ flag: 'discontinued', keys: [styleKey], next })}
+                        selected={selected.has(style.styleKey)}
+                        onToggleSelect={canBulk && !style.superseded ? () => toggleSelect(style.styleKey) : undefined}
                         onProduce={() => openProduce(style, img)}
                         onOpenDetails={() => showDetail(style)}
                         onOpenPipeline={
@@ -1029,61 +1072,12 @@ export default function InventoryHealth(): ReactNode {
           setStyles((prev) => prev.map((x) => (baseKey(x.styleKey) === baseKey(key) ? { ...x, latestRemark: remark } : x)))
         }
       />
-      <ConfirmDialog
-        open={confirmDisc != null}
-        destructive={confirmDisc?.next === true}
-        title={
-          confirmDisc?.next
-            ? t('admin.inventoryHealth.discontinueTitle', { defaultValue: 'Disable product?' })
-            : t('admin.inventoryHealth.restoreTitle', { defaultValue: 'Enable product?' })
-        }
-        message={
-          confirmDisc?.next
-            ? t('admin.inventoryHealth.discontinueMsg', {
-                defaultValue: '“{{style}}” and all its sizes will drop to the bottom of the list.',
-                style: confirmDisc?.styleKey ?? '',
-              })
-            : t('admin.inventoryHealth.restoreMsg', {
-                defaultValue: '“{{style}}” will return to its normal position.',
-                style: confirmDisc?.styleKey ?? '',
-              })
-        }
-        confirmLabel={
-          confirmDisc?.next
-            ? t('admin.inventoryHealth.discontinueConfirm', { defaultValue: 'Disable' })
-            : t('admin.inventoryHealth.restoreConfirm', { defaultValue: 'Enable' })
-        }
-        cancelLabel={t('common.cancel', { defaultValue: 'Cancel' })}
-        onConfirm={onConfirmDiscontinue}
-        onCancel={() => setConfirmDisc(null)}
-      />
-
-      <ConfirmDialog
-        open={confirmPause != null}
-        title={
-          confirmPause?.next
-            ? t('admin.inventoryHealth.pauseTitle', { defaultValue: 'Pause tracking?' })
-            : t('admin.inventoryHealth.resumeTitle', { defaultValue: 'Resume tracking?' })
-        }
-        message={
-          confirmPause?.next
-            ? t('admin.inventoryHealth.pauseMsg', {
-                defaultValue: '“{{style}}” leaves the forecast, every count and the production queue. You’ll find it under Paused.',
-                style: confirmPause?.styleKey ?? '',
-              })
-            : t('admin.inventoryHealth.resumeMsg', {
-                defaultValue: '“{{style}}” goes back on the list and is tracked again.',
-                style: confirmPause?.styleKey ?? '',
-              })
-        }
-        confirmLabel={
-          confirmPause?.next
-            ? t('admin.inventoryHealth.pauseConfirm', { defaultValue: 'Pause' })
-            : t('admin.inventoryHealth.resumeConfirm', { defaultValue: 'Resume' })
-        }
-        cancelLabel={t('common.cancel', { defaultValue: 'Cancel' })}
-        onConfirm={() => void onConfirmPause()}
-        onCancel={() => setConfirmPause(null)}
+      <FlagConfirmDialog
+        pending={confirmFlag}
+        busy={flagBusy}
+        onConfirm={() => void onConfirmFlag()}
+        onCancel={() => setConfirmFlag(null)}
+        t={t}
       />
 
       {/* Add to pipeline — the same dialog the dashboard starts production from. */}
@@ -1123,6 +1117,76 @@ function ChannelChips({ links }: { links: { channel: string; url: string }[] }):
   );
 }
 
+/** Confirms pausing / disabling (or undoing it) for one style or several. */
+function FlagConfirmDialog({
+  pending,
+  busy,
+  onConfirm,
+  onCancel,
+  t,
+}: {
+  pending: { flag: StyleFlag; keys: string[]; next: boolean } | null;
+  busy: boolean;
+  onConfirm: () => void;
+  onCancel: () => void;
+  t: ReturnType<typeof useTranslation>['t'];
+}): ReactNode {
+  const flag = pending?.flag ?? 'paused';
+  const next = pending?.next ?? true;
+  const n = pending?.keys.length ?? 0;
+  const one = n === 1;
+  const v = { style: pending?.keys[0] ?? '', n };
+  const copy =
+    flag === 'paused'
+      ? next
+        ? {
+            title: t('admin.inventoryHealth.pauseTitle', { defaultValue: 'Pause tracking?' }),
+            message: one
+              ? t('admin.inventoryHealth.pauseMsg', { defaultValue: '“{{style}}” leaves the forecast, every count and the production queue. You’ll find it under Paused.', ...v })
+              : t('admin.inventoryHealth.pauseManyMsg', { defaultValue: '{{n}} styles leave the forecast, every count and the production queue. You’ll find them under Paused.', ...v }),
+            confirm: t('admin.inventoryHealth.pauseConfirm', { defaultValue: 'Pause' }),
+          }
+        : {
+            title: t('admin.inventoryHealth.resumeTitle', { defaultValue: 'Resume tracking?' }),
+            message: one
+              ? t('admin.inventoryHealth.resumeMsg', { defaultValue: '“{{style}}” goes back on the list and is tracked again.', ...v })
+              : t('admin.inventoryHealth.resumeManyMsg', { defaultValue: '{{n}} styles go back on the list and are tracked again.', ...v }),
+            confirm: t('admin.inventoryHealth.resumeConfirm', { defaultValue: 'Resume' }),
+          }
+      : next
+        ? {
+            title: one
+              ? t('admin.inventoryHealth.discontinueTitle', { defaultValue: 'Disable product?' })
+              : t('admin.inventoryHealth.discontinueManyTitle', { defaultValue: 'Disable {{n}} products?', ...v }),
+            message: one
+              ? t('admin.inventoryHealth.discontinueMsg', { defaultValue: '“{{style}}” and all its sizes will drop to the bottom of the list.', ...v })
+              : t('admin.inventoryHealth.discontinueManyMsg', { defaultValue: '{{n}} styles and all their sizes will drop to the bottom of the list.', ...v }),
+            confirm: t('admin.inventoryHealth.discontinueConfirm', { defaultValue: 'Disable' }),
+          }
+        : {
+            title: one
+              ? t('admin.inventoryHealth.restoreTitle', { defaultValue: 'Enable product?' })
+              : t('admin.inventoryHealth.restoreManyTitle', { defaultValue: 'Enable {{n}} products?', ...v }),
+            message: one
+              ? t('admin.inventoryHealth.restoreMsg', { defaultValue: '“{{style}}” will return to its normal position.', ...v })
+              : t('admin.inventoryHealth.restoreManyMsg', { defaultValue: '{{n}} styles will return to their normal position.', ...v }),
+            confirm: t('admin.inventoryHealth.restoreConfirm', { defaultValue: 'Enable' }),
+          };
+  return (
+    <ConfirmDialog
+      open={pending != null}
+      destructive={flag === 'discontinued' && next}
+      busy={busy}
+      title={copy.title}
+      message={copy.message}
+      confirmLabel={copy.confirm}
+      cancelLabel={t('common.cancel', { defaultValue: 'Cancel' })}
+      onConfirm={onConfirm}
+      onCancel={onCancel}
+    />
+  );
+}
+
 /** A style group — a header (product image + code + status pills) over its size
  *  rows, always expanded. The code opens the style workspace. */
 function StyleGroup({
@@ -1140,6 +1204,8 @@ function StyleGroup({
   onProduce,
   onOpenDetails,
   onOpenPipeline,
+  selected,
+  onToggleSelect,
   t,
 }: {
   style: InventoryStyle;
@@ -1158,6 +1224,9 @@ function StyleGroup({
   onOpenDetails: () => void;
   /** Opens the Production page on that tab for this style; absent without pipeline access. */
   onOpenPipeline?: (tab: 'planning' | 'in_production') => void;
+  selected: boolean;
+  /** Absent when this card can't be ticked for a bulk action. */
+  onToggleSelect?: () => void;
   t: ReturnType<typeof useTranslation>['t'];
 }): ReactNode {
   const linked = style.linkedStyleId != null;
@@ -1183,6 +1252,15 @@ function StyleGroup({
         onClick={(e) => !isControl(e.target) && onOpenDetails()}
         className="flex cursor-pointer items-center gap-3 border-b border-neutral-100 bg-white px-4 py-3.5 hover:bg-neutral-50/60"
       >
+        {onToggleSelect && (
+          <input
+            type="checkbox"
+            className="h-4 w-4 shrink-0 accent-[var(--color-primary)]"
+            checked={selected}
+            onChange={onToggleSelect}
+            aria-label={t('admin.inventoryHealth.selectStyle', { defaultValue: 'Select {{style}}', style: style.displayKey })}
+          />
+        )}
         <HoverThumbnail src={imageUrl} alt={style.displayKey} size={48} radius="10px" />
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
