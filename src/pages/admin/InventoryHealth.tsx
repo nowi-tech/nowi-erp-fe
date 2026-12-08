@@ -1161,8 +1161,8 @@ function StyleGroup({
   t: ReturnType<typeof useTranslation>['t'];
 }): ReactNode {
   const linked = style.linkedStyleId != null;
-  // Search-only cards (not ours, or an older version) carry no actions.
-  const listed = style.tracked && !style.superseded;
+  // Search-only cards (an older version) carry no actions.
+  const listed = !style.superseded;
   // Sizes soonest-to-run-out first within the group.
   const cover = (z: InventorySize): number => z.coverDays ?? Number.POSITIVE_INFINITY;
   const sizes = [...style.sizes].sort((a, b) => cover(a) - cover(b));
@@ -1210,11 +1210,9 @@ function StyleGroup({
                 {t('admin.inventoryHealth.supersededBadge', { defaultValue: 'older version' })}
               </span>
             )}
-            {!style.tracked && (
+            {!linked && (
               <span className="inline-flex items-center rounded border border-neutral-300 bg-neutral-100 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-neutral-500">
-                {linked
-                  ? t('admin.inventoryHealth.notTrackedBadge', { defaultValue: 'not tracked' })
-                  : t('admin.inventoryHealth.notLinkedBadge', { defaultValue: 'not linked in ERP' })}
+                {t('admin.inventoryHealth.notLinkedBadge', { defaultValue: 'not linked in ERP' })}
               </span>
             )}
             {style.paused && (
@@ -1292,7 +1290,7 @@ function StyleGroup({
             </div>
           )}
         </div>
-        {canCreateErp && !style.tracked && !linked && !style.superseded && (
+        {canCreateErp && !linked && !style.superseded && (
           <button
             type="button"
             onClick={onCreateErp}

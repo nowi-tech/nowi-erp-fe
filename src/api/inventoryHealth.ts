@@ -117,8 +117,6 @@ export interface InventoryStyle {
   discontinued: boolean;
   /** An admin paused tracking it: off every tab but Paused and out of every count. */
   paused: boolean;
-  /** Maps to a style we own. False = search-only row, counted nowhere. */
-  tracked: boolean;
   /** An older version of a style that has a newer one. Search-only, counted nowhere. */
   superseded: boolean;
   /** Linked ERP style went live within the last 7 days — drives the new-arrivals
@@ -191,7 +189,7 @@ export interface InventoryHealthParams {
   sortDir?: 'asc' | 'desc';
   /** Production Suggested tab: hide styles that already have an open batch. */
   excludeInProduction?: boolean;
-  /** A search also matches untracked, pending and disabled styles (within the lens). */
+  /** A search also matches older versions, paused and disabled styles (within the lens). */
   includeHidden?: boolean;
 }
 

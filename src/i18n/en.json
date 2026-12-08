@@ -446,7 +446,6 @@
       },
       "discontinuedBadge": "disabled",
       "notLinkedBadge": "not linked in ERP",
-      "notTrackedBadge": "not tracked",
       "supersededBadge": "older version",
       "disable": "Disable",
       "enable": "Enable",
