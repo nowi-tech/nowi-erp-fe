@@ -1131,35 +1131,30 @@ function KpiRow({
     label: t('admin.production.kpi.lots', { defaultValue: 'Lots' }),
     value: n.toLocaleString(),
   });
-  const piecesLine = (n: number) => ({
-    label: t('admin.production.kpi.pieces', { defaultValue: 'Pieces' }),
-    value: n.toLocaleString(),
-  });
   // Guarded: an API deploy that lags the front end leaves the style counts out.
-  const styles = (n: number | undefined) =>
-    n == null ? (
-      dash
-    ) : (
-      <>
-        {n.toLocaleString()}{' '}
-        <span className="text-[13px] font-medium text-[var(--color-muted-foreground)]">
-          {n === 1
-            ? t('admin.production.kpi.styleOne', { defaultValue: 'style' })
-            : t('admin.production.kpi.styleMany', { defaultValue: 'styles' })}
-        </span>
-      </>
-    );
+  const stylesLine = (n: number | undefined) => ({
+    label: t('admin.production.kpi.stylesLine', { defaultValue: 'Styles' }),
+    value: n == null ? dash : n.toLocaleString(),
+  });
+  const pieces = (n: number) => (
+    <>
+      {n.toLocaleString()}{' '}
+      <span className="text-[13px] font-medium text-[var(--color-muted-foreground)]">
+        {t('admin.production.kpi.piecesUnit', { defaultValue: 'pcs' })}
+      </span>
+    </>
+  );
 
   return (
     // Left to right is a lot's path: planned, on the floor, sewn, finished, shipped.
     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-6">
       <SummaryCard
         label={t('admin.production.kpi.pipeline', { defaultValue: 'In pipeline' })}
-        value={styles(kpis?.pipeline.styles)}
+        value={kpis ? pieces(kpis.pipeline.units) : dash}
         breakdown={
           kpis
             ? [
-                piecesLine(kpis.pipeline.units),
+                stylesLine(kpis.pipeline.styles),
                 lotsLine(kpis.pipeline.lots),
                 ...(kpis.fabricShortLots > 0
                   ? [
@@ -1182,30 +1177,30 @@ function KpiRow({
       />
       <SummaryCard
         label={t('admin.production.kpi.sewing', { defaultValue: 'In sewing' })}
-        value={styles(kpis?.sewing.styles)}
-        breakdown={kpis ? [piecesLine(kpis.sewing.units), lotsLine(kpis.sewing.lots)] : undefined}
+        value={kpis ? pieces(kpis.sewing.units) : dash}
+        breakdown={kpis ? [stylesLine(kpis.sewing.styles), lotsLine(kpis.sewing.lots)] : undefined}
         onClick={() => onTab('in_production')}
       />
       <SummaryCard
         label={t('admin.production.kpi.finishing', { defaultValue: 'In finishing' })}
-        value={styles(kpis?.finishing.styles)}
-        breakdown={kpis ? [piecesLine(kpis.finishing.units), lotsLine(kpis.finishing.lots)] : undefined}
+        value={kpis ? pieces(kpis.finishing.units) : dash}
+        breakdown={kpis ? [stylesLine(kpis.finishing.styles), lotsLine(kpis.finishing.lots)] : undefined}
         onClick={() => onTab('in_production')}
       />
       <SummaryCard
         label={t('admin.production.kpi.finished', { defaultValue: 'Finished' })}
-        value={styles(kpis?.entries.finishedStyles)}
         // Pieces finished in the window, whichever tab their lot sits in now.
+        value={kpis ? pieces(kpis.entries.finishing) : dash}
         breakdown={
-          kpis ? [piecesLine(kpis.entries.finishing), lotsLine(kpis.entries.finishedLots ?? 0)] : undefined
+          kpis ? [stylesLine(kpis.entries.finishedStyles), lotsLine(kpis.entries.finishedLots ?? 0)] : undefined
         }
         hideView
       />
       <SummaryCard
         label={t('admin.production.kpi.dispatched', { defaultValue: 'Dispatched' })}
-        value={styles(kpis?.entries.dispatchedStyles)}
+        value={kpis ? pieces(kpis.entries.dispatched) : dash}
         breakdown={
-          kpis ? [piecesLine(kpis.entries.dispatched), lotsLine(kpis.entries.dispatchedLots ?? 0)] : undefined
+          kpis ? [stylesLine(kpis.entries.dispatchedStyles), lotsLine(kpis.entries.dispatchedLots ?? 0)] : undefined
         }
         hideView
       />
