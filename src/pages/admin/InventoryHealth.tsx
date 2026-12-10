@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { SortHeader } from '@/components/ui/sort-header';
 import { useTranslation } from 'react-i18next';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
-import { RefreshCw, ArrowUp, ArrowDown, ArrowUpRight, Minus, Ban, RotateCcw, X, Sparkles, Copy, Check, Factory, Plus, Pause, Play, MessageSquare } from 'lucide-react';
+import { RefreshCw, ArrowUp, ArrowDown, ArrowUpRight, Minus, Ban, RotateCcw, Sparkles, Copy, Check, Factory, Plus, Pause, Play, MessageSquare, TriangleAlert } from 'lucide-react';
 import { apiErrorMessage } from '@/api/apiClient';
 import { MyntraUploadButton } from '@/components/admin/MyntraUploadButton';
 import { FabricPill, StyleDetailPanel, returnTone, TONE_CHIP, TONE_TEXT } from '@/components/admin/StyleDetailPanel';
@@ -11,7 +11,6 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { useToast } from '@/components/ui/toast';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { Button } from '@/components/ui/button';
-import { DateRangePicker } from '@/components/ui/DateRangePicker';
 import {
   FilterRail,
   FilterRailDivider,
@@ -19,16 +18,11 @@ import {
   RAIL_SELECT_CLASS,
 } from '@/components/ui/filter-rail';
 import { todayISO } from '@/lib/date';
-import { meaningfulName } from '@/lib/production';
 import { useDebounced } from '@/lib/useDebounced';
 import { useAuth } from '@/context/auth';
 import { ADMIN_ROLES, APPROVER_ROLES, hasAnyRole, PRODUCTION_BOARD_READ_ROLES, PRODUCTION_WRITE_ROLES, STYLE_DISABLE_ROLES } from '@/lib/userRoles';
 import { isHttpUrl } from '@/lib/utils';
 import CreateFromListingDialog from '@/components/admin/CreateFromListingDialog';
-import { createBatch, type CreateBatchBody } from '@/api/production';
-import StartProductionDialog, {
-  type StartProductionTarget,
-} from '@/components/production/StartProductionDialog';
 import { useSignedUrls } from '@/hooks/useSignedUrls';
 import { HoverThumbnail } from '@/components/dashboard/StylesInFlightTable';
 import { CARD_SHELL, Sparkline as TrendChart } from '@/components/admin/kpiPrimitives';
@@ -38,6 +32,7 @@ import {
   setStylesDiscontinued,
   setStylesPaused,
   type Aging,
+  type ChannelSales,
   type FilterKey,
   type InventoryHealthResponse,
   type InventoryKpis,
@@ -46,7 +41,7 @@ import {
   type InventoryView,
   type Urgency,
 } from '@/api/inventoryHealth';
-import { refreshAllEasyEcom } from '@/api/salesKpis';
+import { refreshAllEasyEcom, SALES_CHANNELS, channelName, type SalesChannel } from '@/api/salesKpis';
 
 /** Refresh POSTs a background recompute, then polls GET until `syncing` clears. */
 const REFRESH_POLL_MS = 5_000;
@@ -70,7 +65,7 @@ const PRIMARY = 'var(--color-primary)';
 
 // Child (size) grid — the sub-header + every size row align to it.
 // SIZE (thumb + size) · COVER · DRR · TREND · STOCK
-const GRID = 'minmax(0,1.5fr) 0.8fr 0.6fr 1.05fr 0.6fr 0.7fr';
+const GRID = 'minmax(0,1.5fr) 0.6fr 0.8fr 0.6fr 1.05fr 0.7fr';
 
 /** Per-urgency: label + the meaning-colour (red/amber/neutral) for text + dot. */
 const URG: Record<Urgency, { label: string; color: string; dot: string }> = {
@@ -86,20 +81,35 @@ const AGE: Record<Exclude<Aging, 'active'>, { label: string; dot: string }> = {
   dead: { label: 'Dead stock', dot: '#52525B' },
 };
 
-/** Sortable columns. `null` = the priority (urgency-first) default order. A
- *  column sorts the STYLES by that metric aggregated over their sizes. `newest`
- *  and `revenue` are dropdown-only — they map to no column header. */
-type SortKey =
-  | 'style' | 'cover' | 'drr' | 'stock' | 'atrisk' | 'newest' | 'revenue';
-
-/** Sort presets the dropdown offers, over the same (sortKey, sortDir) the column
- *  headers write. Each is a "most first" ranking. */
-type SortPreset = 'default' | 'best' | 'newest' | 'revenue';
-const PRESET_SORT: Record<Exclude<SortPreset, 'default'>, SortKey> = {
-  best: 'drr',
-  newest: 'newest',
-  revenue: 'revenue',
+/** Sorts the dropdown offers; Stock, Cover, DRR and Returns are column headers too. `null` = most urgent first. */
+type SortKey = 'units' | 'revenue' | 'stock' | 'cover' | 'drr' | 'returns' | 'newest';
+const SORT_KEYS: SortKey[] = ['units', 'revenue', 'stock', 'cover', 'drr', 'returns', 'newest'];
+const SORT_LABEL: Record<SortKey, string> = {
+  units: 'Best seller',
+  revenue: 'Revenue',
+  stock: 'Stock',
+  cover: 'Cover',
+  drr: 'DRR',
+  returns: 'Returns',
+  newest: 'Newest',
 };
+/** A sort's first direction: least cover first, most of everything else first. */
+const firstDir = (k: SortKey): 'asc' | 'desc' => (k === 'cover' ? 'asc' : 'desc');
+
+const TABS: FilterKey[] = ['all', 'best', 'slow', 'dead', 'paused', 'disabled'];
+/** The three stock cards are filters too; one card or tab is active at a time. */
+const CARD_FILTERS = ['out', 'cut', 'critical'] as const;
+const CARD_LABEL = { out: 'Out of stock', cut: 'Cut size', critical: 'Critical' } as const;
+const CARD_COUNT = { out: 'outOfStock', cut: 'cutSize', critical: 'critical' } as const;
+const TAB_LABEL: Partial<Record<FilterKey, string>> = {
+  all: 'All styles',
+  best: 'Bestsellers',
+  slow: 'Slow-movers',
+  dead: 'Dead stock',
+  paused: 'Paused',
+  disabled: 'Disabled',
+};
+const DURATIONS = [7, 30, 90] as const;
 
 const PAGE_SIZE = 50;
 
@@ -151,12 +161,6 @@ function daysAgoISO(n: number): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
-/** "Jun 5" style short label for the active-window line. */
-function shortDay(iso: string): string {
-  const [y, m, d] = iso.split('-').map(Number);
-  if (!y || !m || !d) return iso;
-  return new Date(y, m - 1, d).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
-}
 
 /** Absolute IST clock label for the last sync — mirrors SalesKpis absTime(). */
 function absTime(iso: string | null | undefined): string | null {
@@ -224,26 +228,47 @@ export default function InventoryHealth(): ReactNode {
   const [error, setError] = useState(false);
   const [reloadTick, setReloadTick] = useState(0);
   const [refreshing, setRefreshing] = useState(false);
-  const [filter, setFilter] = useState<FilterKey>('all');
-  // Real / virtual inventory view (display-only filter; China stock = virtual).
-  const [inventory, setInventory] = useState<InventoryView>('all');
-  // Clickable column sort; null = priority (urgency-first) default. The sort
-  // dropdown (default / best seller / new arrival) writes the same two pieces.
-  const [sortKey, setSortKey] = useState<SortKey | null>(null);
-  const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc');
-  // Category filter (exact match) + the full category list from the response.
-  const [category, setCategory] = useState('');
+  // Every filter lives in the address, so a shared link or Back restores the view.
+  const setUrl = useCallback(
+    (patch: Record<string, string | null>): void =>
+      setSearchParams(
+        (prev) => {
+          const p = new URLSearchParams(prev);
+          for (const [k, v] of Object.entries(patch)) {
+            if (v) p.set(k, v);
+            else p.delete(k);
+          }
+          return p;
+        },
+        { replace: true },
+      ),
+    [setSearchParams],
+  );
+  const tabParam = searchParams.get('tab') as FilterKey | null;
+  const filter: FilterKey = tabParam && [...TABS, ...CARD_FILTERS].includes(tabParam as never) ? tabParam : 'all';
+  const stockParam = searchParams.get('stock');
+  const inventory: InventoryView = stockParam === 'real' || stockParam === 'virtual' ? stockParam : 'all';
+  const channelParam = searchParams.get('channel') as SalesChannel | null;
+  const channel: SalesChannel = channelParam && SALES_CHANNELS.includes(channelParam) ? channelParam : 'all';
+  const category = searchParams.get('category') ?? '';
+  const sortParam = searchParams.get('sort') as SortKey | null;
+  const sortKey: SortKey | null = sortParam && SORT_KEYS.includes(sortParam) ? sortParam : null;
+  const sortDir: 'asc' | 'desc' = searchParams.get('dir') === 'desc' ? 'desc' : searchParams.get('dir') === 'asc' ? 'asc' : sortKey ? firstDir(sortKey) : 'asc';
+  const days = DURATIONS.find((d) => String(d) === searchParams.get('days')) ?? 30;
+  const setInventory = (v: InventoryView): void => setUrl({ stock: v === 'all' ? null : v });
+  const setChannel = (v: SalesChannel): void => setUrl({ channel: v === 'all' ? null : v });
+  const setCategory = (v: string): void => setUrl({ category: v || null });
   const [categories, setCategories] = useState<string[]>([]);
-  // Optional DRR/cover window. Empty = precomputed default (no from/to sent).
-  const [dateFrom, setDateFrom] = useState('');
-  const [dateTo, setDateTo] = useState('');
-  const windowActive = !!(dateFrom && dateTo);
+  // 30 days is the precomputed view; 7 and 90 compute live over that window.
+  const windowActive = days !== 30;
+  const dateFrom = windowActive ? daysAgoISO(days - 1) : '';
+  const dateTo = windowActive ? todayISO() : '';
   const [searchText, setSearchText] = useState(() => searchParams.get('q') ?? '');
   const typedSearch = useDebounced(searchText, 300);
   // An emptied box applies at once; only typing waits for the debounce.
   const debouncedSearch = searchText ? typedSearch : '';
   const selectFilter = (f: FilterKey): void => {
-    setFilter(f);
+    setUrl({ tab: f === 'all' ? null : f });
     setSearchText('');
   };
   const { user } = useAuth();
@@ -253,11 +278,15 @@ export default function InventoryHealth(): ReactNode {
   // The Myntra upload endpoints are admin-only.
   const canUpload = hasAnyRole(user, ['admin']);
   const [detailFor, setDetailFor] = useState<InventoryStyle | null>(null);
+  // The panel opens on the page's channel, or on the channel whose sales were clicked.
+  const [panelChannel, setPanelChannel] = useState<SalesChannel>('all');
+  const [unmatched, setUnmatched] = useState<string[]>([]);
   /** Another colour of the same design: find its Inventory Health card and show it in the panel. */
   // A colour lookup that lands after the panel closed or another style opened is dropped.
   const detailReq = useRef(0);
-  const showDetail = (s: InventoryStyle | null): void => {
+  const showDetail = (s: InventoryStyle | null, ch: SalesChannel = channel): void => {
     detailReq.current++;
+    setPanelChannel(ch);
     setDetailFor(s);
   };
   const openFamilyMember = async (m: { id: number; styleId: string | null }): Promise<void> => {
@@ -284,9 +313,6 @@ export default function InventoryHealth(): ReactNode {
   const [confirmFlag, setConfirmFlag] = useState<{ flag: StyleFlag; keys: string[]; next: boolean } | null>(null);
   const [flagBusy, setFlagBusy] = useState(false);
   const [selected, setSelected] = useState<Set<string>>(new Set());
-  // Style queued for the "add to pipeline" dialog (quantities are editable there).
-  const [produceTarget, setProduceTarget] = useState<StartProductionTarget | null>(null);
-  const [produceBusy, setProduceBusy] = useState(false);
 
   // Fetch one server page for the current query (server filters/trims/sorts/slices).
   const load = useCallback(
@@ -303,12 +329,13 @@ export default function InventoryHealth(): ReactNode {
         sortKey: sortKey ?? undefined,
         sortDir,
         includeHidden: true,
+        channel,
       }),
-    [windowActive, dateFrom, dateTo, filter, inventory, debouncedSearch, category, sortKey, sortDir],
+    [windowActive, dateFrom, dateTo, filter, inventory, debouncedSearch, category, sortKey, sortDir, channel],
   );
 
-  // The counts depend only on the stock view and window; a tab, search or sort change keeps them.
-  const kpiScope = `${inventory}|${windowActive ? `${dateFrom}|${dateTo}` : ''}`;
+  // The counts depend only on the stock view, window and channel; a tab, search or sort change keeps them.
+  const kpiScope = `${inventory}|${days}|${channel}`;
   const [kpiScopeLoaded, setKpiScopeLoaded] = useState('');
 
   // Discard out-of-order responses when the query changes mid-flight.
@@ -354,6 +381,7 @@ export default function InventoryHealth(): ReactNode {
         setStyles(d.styles);
         setTotal(d.total);
         setKpis(d.kpis);
+        setUnmatched(d.bestsellerUnmatched ?? []);
         setKpiScopeLoaded(kpiScope);
         setCategories(d.categories);
         setTrendDates(d.trendDates);
@@ -539,43 +567,11 @@ export default function InventoryHealth(): ReactNode {
   const imagePaths = useMemo(() => [...new Set(styles.map((s) => s.imageUrl))], [styles]);
   const signed = useSignedUrls(imagePaths);
 
-  // Click a column header: toggle dir if it's the active one, else switch to it (asc).
-  const onSort = useCallback(
-    (key: SortKey): void => {
-      // Update the two state pieces independently. Nesting setSortDir inside
-      // setSortKey's updater double-fires the toggle under StrictMode (dev
-      // double-invokes updaters) → the direction never flips locally.
-      if (sortKey === key) setSortDir((d) => (d === 'asc' ? 'desc' : 'asc'));
-      else {
-        setSortKey(key);
-        setSortDir('asc');
-      }
-    },
-    [sortKey],
-  );
-
-  // Preset sort dropdown ↔ the same (sortKey, sortDir) state the column headers use.
-  // A column-header sort (e.g. Cover) matches no preset and reads as Default here.
-  // ponytail: that cosmetic fallback is fine — the dropdown is the primary control.
-  // Read back off PRESET_SORT so the two can't drift. `newest` carries its own
-  // direction; every other preset only reads back as one while descending.
-  const sortPreset: SortPreset =
-    sortKey === 'newest'
-      ? 'newest'
-      : sortDir !== 'desc'
-        ? 'default'
-        : (Object.keys(PRESET_SORT) as Exclude<SortPreset, 'default'>[]).find(
-            (k) => PRESET_SORT[k] === sortKey,
-          ) ?? 'default';
-  const onSortPreset = useCallback((v: SortPreset): void => {
-    if (v === 'default') {
-      setSortKey(null);
-      return;
-    }
-    // Every preset is a "most first" ranking, so they all sort descending.
-    setSortKey(PRESET_SORT[v]);
-    setSortDir('desc');
-  }, []);
+  // A header click flips the column it already sorts by, else sorts by it from its natural end.
+  const onSort = (key: SortKey): void =>
+    setUrl(sortKey === key ? { dir: sortDir === 'asc' ? 'desc' : 'asc' } : { sort: key, dir: firstDir(key) });
+  const onSortPick = (v: SortKey | 'default'): void =>
+    setUrl(v === 'default' ? { sort: null, dir: null } : { sort: v, dir: firstDir(v) });
 
   // Absolute IST clock + "· 5 min ago" relative, mirroring the Sales KPI line.
   const syncedAbs = absTime(syncedAt);
@@ -623,68 +619,21 @@ export default function InventoryHealth(): ReactNode {
     }
   };
 
-  // Add to pipeline → the shared start-production dialog, seeded from the
-  // forecast. Quantities stay editable there: a new arrival has no sales history,
-  // so every suggested qty is 0 and a one-click send would have nothing to send.
-  const openProduce = (style: InventoryStyle, imageUrl: string | null): void => {
-    const covers = style.sizes.map((z) => z.coverDays).filter((c): c is number => c != null);
-    setProduceTarget({
-      origin: 'forecast',
-      styleKey: style.styleKey,
-      styleId: style.linkedStyleId ?? undefined,
-      styleRef: style.erpStyleId,
-      name: meaningfulName(style),
-      imageUrl,
-      sizes: style.sizes.map((z) => ({
-        sku: z.sku,
-        size: z.size,
-        suggestedQty: z.makeQty,
-        coverDays: z.coverDays,
-        currentStock: z.currentStock,
-      })),
-      drr: style.sizes.reduce((a, z) => a + z.drr, 0),
-      worstCoverDays: covers.length ? Math.min(...covers) : null,
-      totalStock: style.sizes.reduce((a, z) => a + z.currentStock, 0),
-    });
-  };
-
-  const onProduceConfirm = async (body: CreateBatchBody): Promise<void> => {
-    const styleKey = produceTarget?.styleKey;
-    setProduceBusy(true);
-    try {
-      await createBatch(body);
-      setProduceTarget(null);
-      toast.show(t('admin.inventoryHealth.pipelineDone', { defaultValue: 'Added to pipeline.' }), 'success');
-      if (styleKey) patchStyles([styleKey], { inPlanning: true }, false);
-    } catch {
-      toast.show(
-        t('admin.inventoryHealth.pipelineFailed', { defaultValue: 'Couldn’t add to pipeline. Please try again.' }),
-        'error',
-      );
-    } finally {
-      setProduceBusy(false);
-    }
-  };
-
   // A count belongs to the stock view + window that produced it; blank only while those change.
   const countsFresh = !loading || kpiScopeLoaded === kpiScope;
   const shown = (n: number): number | undefined => (countsFresh ? n : undefined);
-  // The lens tabs (Sampling-style) — urgency tiers, then the aging + new lenses.
+  const tabCount: Partial<Record<FilterKey, number>> = kpis
+    ? { all: kpis.totalStyles, best: kpis.bestsellers, slow: kpis.slow, dead: kpis.dead, paused: kpis.paused, disabled: kpis.disabled }
+    : {};
+  // Disabled counts nowhere else, so its tab is the way back to those products.
   const lensTabs: QueueTab<FilterKey>[] = kpis
-    ? [
-        { key: 'all', label: t('admin.inventoryHealth.tab.all', { defaultValue: 'All styles' }), count: shown(kpis.totalStyles) },
-        { key: 'cut', label: t('admin.inventoryHealth.tab.cut', { defaultValue: 'Cut size' }), count: shown(kpis.cutSize) },
-        { key: 'out', label: t('admin.inventoryHealth.tab.out', { defaultValue: 'Out of stock' }), count: shown(kpis.outOfStock) },
-        { key: 'critical', label: t('admin.inventoryHealth.tab.critical', { defaultValue: 'Critical' }), count: shown(kpis.critical) },
-        { key: 'slow', label: t('admin.inventoryHealth.tab.slow', { defaultValue: 'Slow-movers' }), count: shown(kpis.slow) },
-        { key: 'dead', label: t('admin.inventoryHealth.tab.dead', { defaultValue: 'Dead stock' }), count: shown(kpis.dead) },
-        { key: 'paused', label: t('admin.inventoryHealth.tab.paused', { defaultValue: 'Paused' }), count: shown(kpis.paused) },
-        // Products you switched off count nowhere else, so this tab is the way back to them.
-        { key: 'disabled', label: t('admin.inventoryHealth.tab.disabled', { defaultValue: 'Disabled' }), count: shown(kpis.disabled) },
-        // "What's new" is a sort preset (it reorders whichever lens is in focus),
-        // not a lens of its own — no tab.
-      ]
+    ? TABS.map((key) => ({
+        key,
+        label: t(`admin.inventoryHealth.tab.${key}`, { defaultValue: TAB_LABEL[key] }),
+        count: tabCount[key] == null ? undefined : shown(tabCount[key]),
+      }))
     : [];
+  const channelLabel = (c: string): string => t(`admin.salesKpis.channel.${c}`, { defaultValue: channelName(c) });
 
   return (
     <div className="space-y-8 pb-10">
@@ -695,7 +644,7 @@ export default function InventoryHealth(): ReactNode {
         {/* Tier 1 (design 1b) — title · compact sync status · Refresh. */}
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h1 className="font-serif text-3xl font-semibold tracking-tight">
-            {t('admin.inventoryHealth.title', { defaultValue: 'Inventory Health' })}
+            {t('admin.inventoryHealth.title', { defaultValue: 'Sales & Stock' })}
           </h1>
           <div className="flex flex-wrap items-center justify-end gap-3">
             {/* Sync status: stale/error read as a coloured pill, healthy as a dot line. */}
@@ -725,27 +674,6 @@ export default function InventoryHealth(): ReactNode {
                   : t('admin.inventoryHealth.neverSynced', { defaultValue: 'Not synced yet' })}
               </span>
             )}
-            {/* Active custom window chip — clears back to the default trailing window. */}
-            {windowActive && (
-              <span className="inline-flex items-center gap-1 rounded-full bg-neutral-100 px-2 py-0.5 text-[11px] font-medium text-neutral-600">
-                {t('admin.inventoryHealth.windowActive', {
-                  defaultValue: 'Window: {{from}} – {{to}}',
-                  from: shortDay(dateFrom),
-                  to: shortDay(dateTo),
-                })}
-                <button
-                  type="button"
-                  aria-label={t('admin.inventoryHealth.windowClear', { defaultValue: 'Reset to default window' })}
-                  onClick={() => {
-                    setDateFrom('');
-                    setDateTo('');
-                  }}
-                  className="text-neutral-400 hover:text-neutral-700"
-                >
-                  <X size={12} />
-                </button>
-              </span>
-            )}
             {canUpload && (
               <>
                 <MyntraUploadButton kind="orders" onDone={() => setReloadTick((x) => x + 1)} />
@@ -766,61 +694,60 @@ export default function InventoryHealth(): ReactNode {
           </div>
         </div>
 
-        {/* Tier 2 (design 1b) — one segmented control rail: stock view · category ·
-            sort · window, divided into groups. Left-aligned, not full-width. */}
         <FilterRail className="mt-4">
-            {/* Real / virtual stock view. */}
-            <FilterRailSegments
-              value={inventory}
-              onChange={setInventory}
-              ariaLabel={t('admin.inventoryHealth.inv.all', { defaultValue: 'All stock' })}
-              options={(['all', 'real', 'virtual'] as const).map((v) => ({
-                value: v,
-                label: t(`admin.inventoryHealth.inv.${v}`, {
-                  defaultValue: v === 'all' ? 'All stock' : v === 'real' ? 'Real' : 'Virtual',
-                }),
-              }))}
-            />
-            <FilterRailDivider />
-            {/* Category filter — populated from the response's full-set list. */}
-            <select
-              value={category}
-              onChange={(e) => setCategory(e.target.value)}
-              className={`${RAIL_SELECT_CLASS} max-w-[11rem]`}
-              aria-label={t('admin.inventoryHealth.filterCategory', { defaultValue: 'Category' })}
-            >
-              <option value="">{t('admin.inventoryHealth.categoryAll', { defaultValue: 'All categories' })}</option>
-              {categories.map((c) => (
-                <option key={c} value={c}>{c}</option>
-              ))}
-            </select>
-            <FilterRailDivider />
-            {/* Sort preset — writes the same sortKey/sortDir as the column headers. */}
-            <select
-              value={sortPreset}
-              onChange={(e) => onSortPreset(e.target.value as SortPreset)}
-              className={RAIL_SELECT_CLASS}
-              aria-label={t('admin.inventoryHealth.sortBy', { defaultValue: 'Sort by' })}
-            >
-              <option value="default">{t('admin.inventoryHealth.sort.default', { defaultValue: 'Sort: Default' })}</option>
-              <option value="best">{t('admin.inventoryHealth.sort.best', { defaultValue: 'Best seller' })}</option>
-              <option value="newest">{t('admin.inventoryHealth.sort.newest', { defaultValue: 'What’s new' })}</option>
-              <option value="revenue">{t('admin.inventoryHealth.sort.revenue', { defaultValue: 'Top revenue' })}</option>
-            </select>
-            <FilterRailDivider />
-            {/* DRR/cover window — same control the sampling dashboard uses. */}
-            <div className="flex items-center">
-              <DateRangePicker
-                from={windowActive ? dateFrom : daysAgoISO(29)}
-                to={windowActive ? dateTo : todayISO()}
-                maxDate={todayISO()}
-                label={t('admin.inventoryHealth.window', { defaultValue: 'Window' })}
-                onApply={(f, tt) => {
-                  setDateFrom(f);
-                  setDateTo(tt);
-                }}
-              />
-            </div>
+          <FilterRailSegments
+            value={inventory}
+            onChange={setInventory}
+            ariaLabel={t('admin.inventoryHealth.inv.group', { defaultValue: 'Stock' })}
+            options={(['all', 'real', 'virtual'] as const).map((v) => ({
+              value: v,
+              label: t(`admin.inventoryHealth.inv.${v}`, {
+                defaultValue: v === 'all' ? 'All stock' : v === 'real' ? 'Real' : 'Virtual',
+              }),
+            }))}
+          />
+          <FilterRailDivider />
+          <select
+            value={channel}
+            onChange={(e) => setChannel(e.target.value as SalesChannel)}
+            className={RAIL_SELECT_CLASS}
+            aria-label={t('admin.inventoryHealth.channel', { defaultValue: 'Channel' })}
+          >
+            {SALES_CHANNELS.map((c) => (
+              <option key={c} value={c}>{channelLabel(c)}</option>
+            ))}
+          </select>
+          <FilterRailDivider />
+          <select
+            value={category}
+            onChange={(e) => setCategory(e.target.value)}
+            className={`${RAIL_SELECT_CLASS} max-w-[11rem]`}
+            aria-label={t('admin.inventoryHealth.filterCategory', { defaultValue: 'Category' })}
+          >
+            <option value="">{t('admin.inventoryHealth.categoryAll', { defaultValue: 'All categories' })}</option>
+            {categories.map((c) => (
+              <option key={c} value={c}>{c}</option>
+            ))}
+          </select>
+          <FilterRailDivider />
+          <select
+            value={sortKey ?? 'default'}
+            onChange={(e) => onSortPick(e.target.value as SortKey | 'default')}
+            className={RAIL_SELECT_CLASS}
+            aria-label={t('admin.inventoryHealth.sortBy', { defaultValue: 'Sort by' })}
+          >
+            <option value="default">{t('admin.inventoryHealth.sort.default', { defaultValue: 'Sort: Most urgent' })}</option>
+            {SORT_KEYS.map((k) => (
+              <option key={k} value={k}>{t(`admin.inventoryHealth.sort.${k}`, { defaultValue: SORT_LABEL[k] })}</option>
+            ))}
+          </select>
+          <FilterRailDivider />
+          <FilterRailSegments
+            value={String(days)}
+            onChange={(v) => setUrl({ days: v === '30' ? null : v })}
+            ariaLabel={t('admin.inventoryHealth.duration', { defaultValue: 'Duration' })}
+            options={DURATIONS.map((d) => ({ value: String(d), label: t('admin.inventoryHealth.days', { defaultValue: '{{n}} days', n: d }) }))}
+          />
         </FilterRail>
       </div>
 
@@ -840,33 +767,38 @@ export default function InventoryHealth(): ReactNode {
           </>
         ) : kpis ? (
           <>
-            {/* KPI cards — the two stock-gap cards double as filters (click to
-                toggle, in sync with the lens tabs below); "To make" is the roll-up.
-                Critical/Watch stay tabs-only: they forecast a stockout, while these
-                two report one that already happened. Counts follow Real/Virtual. */}
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+            {/* The three stock cards are filters; Units sold follows Channel and Duration. */}
+            <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+              {CARD_FILTERS.map((f) => (
+                <StatCard
+                  key={f}
+                  label={t(`admin.inventoryHealth.chip.${f}`, { defaultValue: CARD_LABEL[f] })}
+                  value={countsFresh ? kpis[CARD_COUNT[f]] : null}
+                  dot={f === 'cut' ? AMBER : RED}
+                  active={filter === f}
+                  onClick={() => selectFilter(filter === f ? 'all' : f)}
+                  t={t}
+                />
+              ))}
               <StatCard
-                label={t('admin.inventoryHealth.chip.cut', { defaultValue: 'Cut size' })}
-                value={countsFresh ? kpis.cutSize : null}
-                dot={AMBER}
-                active={filter === 'cut'}
-                onClick={() => selectFilter(filter === 'cut' ? 'all' : 'cut')}
-                t={t}
-              />
-              <StatCard
-                label={t('admin.inventoryHealth.chip.out', { defaultValue: 'Out of stock' })}
-                value={countsFresh ? kpis.outOfStock : null}
-                dot={RED}
-                active={filter === 'out'}
-                onClick={() => selectFilter(filter === 'out' ? 'all' : 'out')}
-                t={t}
-              />
-              <StatCard
-                label={t('admin.inventoryHealth.toMake', { defaultValue: 'To make' })}
-                value={countsFresh ? kpis.unitsToMake : null}
-                unit={t('admin.inventoryHealth.headlineUnits', { defaultValue: 'units' })}
+                label={t('admin.inventoryHealth.unitsSold', {
+                  defaultValue: 'Units sold · {{channel}} · {{n}}d',
+                  channel: channelLabel(channel),
+                  n: days,
+                })}
+                value={countsFresh ? (kpis.unitsSold ?? 0) : null}
+                trend={countsFresh ? <TrendArrow now={kpis.unitsSold ?? 0} before={kpis.prevUnitsSold ?? 0} t={t} /> : undefined}
               />
             </div>
+            {unmatched.length > 0 && (
+              <p className="flex items-center gap-1.5 text-xs font-medium text-amber-800">
+                <TriangleAlert size={13} />
+                {t('admin.inventoryHealth.bestsellerUnmatched', {
+                  defaultValue: 'Bestseller sheet codes with no style: {{codes}}',
+                  codes: unmatched.join(', '),
+                })}
+              </p>
+            )}
 
             {/* One unified panel — the Sampling "style tracking" treatment: lens
                 tabs · search + view filter · table · footer all share a single
@@ -961,15 +893,15 @@ export default function InventoryHealth(): ReactNode {
                   className={`space-y-2.5 bg-neutral-100 p-2.5 transition-opacity ${loading ? 'pointer-events-none opacity-50' : ''}`}
                 >
                   <div
-                    className="hidden gap-3 px-4 pb-0.5 text-[11px] font-semibold uppercase tracking-wide lg:grid"
+                    className="sticky top-0 z-10 -mx-2.5 -mt-2.5 hidden gap-3 bg-neutral-100 px-6 pb-1.5 pt-2.5 text-[11px] font-semibold uppercase tracking-wide lg:grid"
                     style={{ gridTemplateColumns: GRID, color: HEADER_INK }}
                   >
                     <span>{t('admin.inventoryHealth.col.size', { defaultValue: 'Size' })}</span>
+                    <SortHeader label={t('admin.inventoryHealth.col.stock', { defaultValue: 'Stock' })} col="stock" sortKey={sortKey} sortDir={sortDir} onSort={onSort} align="right" />
                     <SortHeader label={t('admin.inventoryHealth.col.cover', { defaultValue: 'Cover' })} col="cover" sortKey={sortKey} sortDir={sortDir} onSort={onSort} />
                     <SortHeader label={t('admin.inventoryHealth.col.drr', { defaultValue: 'DRR · /d' })} col="drr" sortKey={sortKey} sortDir={sortDir} onSort={onSort} />
                     <span className="flex justify-end">{t('admin.inventoryHealth.col.trend', { defaultValue: 'Trend · /d' })}</span>
-                    <SortHeader label={t('admin.inventoryHealth.col.stock', { defaultValue: 'Stock' })} col="stock" sortKey={sortKey} sortDir={sortDir} onSort={onSort} align="right" />
-                    <span className="flex justify-end">{t('admin.inventoryHealth.col.returns', { defaultValue: 'Returns' })}</span>
+                    <SortHeader label={t('admin.inventoryHealth.col.returns', { defaultValue: 'Returns' })} col="returns" sortKey={sortKey} sortDir={sortDir} onSort={onSort} align="right" />
                   </div>
                   {styles.map((style) => {
                     const img = (style.imageUrl && signed[style.imageUrl]) || null;
@@ -980,7 +912,8 @@ export default function InventoryHealth(): ReactNode {
                         imageUrl={img}
                         dates={trendDates}
                         canDisable={canDisable}
-                        canProduce={canProduce}
+                        channel={channel}
+                        channelLabel={channelLabel}
                         canCreateErp={canCreateErp}
                         canPause={canPause}
                         dimPaused={filter !== 'paused'}
@@ -989,8 +922,7 @@ export default function InventoryHealth(): ReactNode {
                         onRequestDiscontinue={(styleKey, next) => setConfirmFlag({ flag: 'discontinued', keys: [styleKey], next })}
                         selected={selected.has(style.styleKey)}
                         onToggleSelect={canBulk && !style.superseded ? () => toggleSelect(style.styleKey) : undefined}
-                        onProduce={() => openProduce(style, img)}
-                        onOpenDetails={() => showDetail(style)}
+                        onOpenDetails={(ch) => showDetail(style, ch)}
                         onOpenPipeline={
                           canSeePipeline
                             ? (tab) =>
@@ -1064,6 +996,8 @@ export default function InventoryHealth(): ReactNode {
         from={dateFrom}
         to={dateTo}
         inventory={inventory}
+        channel={panelChannel}
+        onChannelChange={setPanelChannel}
         onClose={() => showDetail(null)}
         onOpenStylePage={(id) => openStyle(id)}
         onOpenFamily={(m) => void openFamilyMember(m)}
@@ -1080,14 +1014,6 @@ export default function InventoryHealth(): ReactNode {
         t={t}
       />
 
-      {/* Add to pipeline — the same dialog the dashboard starts production from. */}
-      <StartProductionDialog
-        open={produceTarget != null}
-        busy={produceBusy}
-        target={produceTarget}
-        onClose={() => setProduceTarget(null)}
-        onConfirm={(body) => void onProduceConfirm(body)}
-      />
     </div>
   );
 }
@@ -1193,15 +1119,15 @@ function StyleGroup({
   style,
   imageUrl,
   dates,
+  channel,
+  channelLabel,
   canDisable,
-  canProduce,
   canCreateErp,
   canPause,
   dimPaused,
   onRequestPause,
   onCreateErp,
   onRequestDiscontinue,
-  onProduce,
   onOpenDetails,
   onOpenPipeline,
   selected,
@@ -1211,8 +1137,9 @@ function StyleGroup({
   style: InventoryStyle;
   imageUrl: string | null;
   dates: string[];
+  channel: SalesChannel;
+  channelLabel: (c: string) => string;
   canDisable: boolean;
-  canProduce: boolean;
   canCreateErp: boolean;
   canPause: boolean;
   /** Paused rows are the list on their own tab; elsewhere they only arrive via search. */
@@ -1220,8 +1147,8 @@ function StyleGroup({
   onRequestPause: (styleKey: string, next: boolean) => void;
   onCreateErp: () => void;
   onRequestDiscontinue: (styleKey: string, next: boolean) => void;
-  onProduce: () => void;
-  onOpenDetails: () => void;
+  /** Opens the side panel, on one channel when its sales were clicked. */
+  onOpenDetails: (channel?: SalesChannel) => void;
   /** Opens the Production page on that tab for this style; absent without pipeline access. */
   onOpenPipeline?: (tab: 'planning' | 'in_production') => void;
   selected: boolean;
@@ -1266,7 +1193,7 @@ function StyleGroup({
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
             <button
               type="button"
-              onClick={onOpenDetails}
+              onClick={() => onOpenDetails()}
               className="truncate text-[15px] font-semibold text-neutral-900 hover:text-[var(--color-primary)]"
             >
               {style.displayKey}
@@ -1328,7 +1255,7 @@ function StyleGroup({
               );
             })()}
           </div>
-          {(style.marketplaceLinks.length > 0 || style.cancelRate != null || style.returns?.returnRate != null || style.fabric?.check) && (
+          {(style.marketplaceLinks.length > 0 || style.returns?.returnRate != null || style.fabric?.check) && (
             <div className="mt-0.5 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
               <ChannelChips links={style.marketplaceLinks} />
               {style.returns?.returnRate != null && (
@@ -1346,18 +1273,9 @@ function StyleGroup({
                 />
               )}
               {style.fabric?.check && <FabricPill state={style.fabric.check.state} />}
-              {/* Hidden when nothing was ordered in the window (cancelRate is null then). */}
-              {style.cancelRate != null && (
-                <StatChip
-                  label={t('admin.inventoryHealth.revenueStat', {
-                    defaultValue: 'Revenue {{v}}',
-                    v: fmtMoney(style.revenue),
-                  })}
-                  tail={t('admin.inventoryHealth.windowDays', { defaultValue: '{{n}}d', n: dates.length })}
-                />
-              )}
             </div>
           )}
+          <SalesLine style={style} channel={channel} channelLabel={channelLabel} onOpen={onOpenDetails} t={t} />
           {style.latestRemark && (
             <div className="mt-1 flex min-w-0 max-w-full items-center gap-1.5 text-xs text-neutral-600">
               <MessageSquare size={12} className="shrink-0 text-neutral-400" />
@@ -1376,16 +1294,6 @@ function StyleGroup({
           >
             <Plus size={13} />
             {t('admin.inventoryHealth.createErp.button', { defaultValue: 'Create in ERP' })}
-          </button>
-        )}
-        {canProduce && listed && !style.discontinued && !style.paused && (
-          <button
-            type="button"
-            onClick={onProduce}
-            className="inline-flex shrink-0 items-center gap-1 rounded-md border border-[var(--color-primary)]/30 bg-[var(--color-primary)]/[0.08] px-2.5 py-1.5 text-xs font-semibold text-[var(--color-primary)] transition hover:bg-[var(--color-primary)]/[0.14]"
-          >
-            <Factory size={13} />
-            {t('admin.inventoryHealth.addToPipeline', { defaultValue: 'Add to pipeline' })}
           </button>
         )}
         {canPause && (listed || (style.paused && !style.superseded)) && (
@@ -1439,7 +1347,7 @@ function StyleGroup({
       {/* Size rows — always visible; columns align to the single top header. */}
       <div>
         {sizes.map((sz) => (
-          <SizeRow key={sz.sku} size={sz} dates={dates} onOpen={onOpenDetails} t={t} />
+          <SizeRow key={sz.sku} size={sz} dates={dates} onOpen={() => onOpenDetails()} t={t} />
         ))}
       </div>
     </div>
@@ -1476,6 +1384,10 @@ function SizeRow({
         {(size.aging === 'slow' || size.aging === 'dead') && <AgingPill aging={size.aging} />}
       </div>
 
+      <Cell label={t('admin.inventoryHealth.col.stock', { defaultValue: 'Stock' })} align="right">
+        <span className="tabular-nums text-neutral-700">{fmtN(size.currentStock)}</span>
+      </Cell>
+
       <Cell label={t('admin.inventoryHealth.col.cover', { defaultValue: 'Cover' })}>
         {size.coverDays == null ? (
           <span className="font-semibold" style={{ color: MUTED }}>—</span>
@@ -1501,10 +1413,6 @@ function SizeRow({
 
       <Cell label={t('admin.inventoryHealth.col.trend', { defaultValue: 'Trend · /d' })} align="right">
         <TrendCell data={size.trend ?? []} dates={dates} t={t} />
-      </Cell>
-
-      <Cell label={t('admin.inventoryHealth.col.stock', { defaultValue: 'Stock' })} align="right">
-        <span className="tabular-nums text-neutral-700">{fmtN(size.currentStock)}</span>
       </Cell>
 
       <Cell label={t('admin.inventoryHealth.col.returns', { defaultValue: 'Returns' })} align="right">
@@ -1582,6 +1490,7 @@ function StatCard({
   label,
   value,
   unit,
+  trend,
   dot,
   active,
   onClick,
@@ -1591,6 +1500,7 @@ function StatCard({
   /** null while a new query is loading — renders a placeholder, never a stale number. */
   value: number | null;
   unit?: string;
+  trend?: ReactNode;
   dot?: string;
   active?: boolean;
   onClick?: () => void;
@@ -1632,12 +1542,75 @@ function StatCard({
             {unit}
           </span>
         )}
+        {trend && <span className="ml-2 align-middle text-sm">{trend}</span>}
       </span>
       {clickable && active && (
         <span className="mt-1.5 text-[10px] font-medium" style={{ color: NEUTRAL_DOT }}>
           {t?.('admin.inventoryHealth.filtering', { defaultValue: 'filtering · click to clear' })}
         </span>
       )}
+    </div>
+  );
+}
+
+/** Units against the same-length window before: green up, red down, grey flat. */
+function TrendArrow({ now, before, t }: { now: number; before: number; t: ReturnType<typeof useTranslation>['t'] }): ReactNode {
+  const Icon = now > before ? ArrowUp : now < before ? ArrowDown : Minus;
+  const color = now > before ? TREND_UP : now < before ? TREND_DOWN : NEUTRAL_DOT;
+  return (
+    <span
+      className="inline-flex items-center"
+      style={{ color }}
+      title={t('admin.inventoryHealth.prevWindow', { defaultValue: '{{n}} the period before', n: fmtN(before) })}
+    >
+      <Icon size={13} strokeWidth={2.5} />
+    </span>
+  );
+}
+
+/** The chosen channel's units, trend, revenue and bestseller place; under All, every channel that sold, best first. */
+function SalesLine({
+  style,
+  channel,
+  channelLabel,
+  onOpen,
+  t,
+}: {
+  style: InventoryStyle;
+  channel: SalesChannel;
+  channelLabel: (c: string) => string;
+  onOpen: (channel?: SalesChannel) => void;
+  t: ReturnType<typeof useTranslation>['t'];
+}): ReactNode {
+  const s: ChannelSales = style.sales ?? { units: 0, revenue: 0, prevUnits: 0 };
+  const others =
+    channel === 'all'
+      ? Object.entries(style.channels ?? {})
+          .filter(([, c]) => c.units > 0)
+          .sort((a, b) => b[1].units - a[1].units)
+      : [];
+  return (
+    <div className="mt-1 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-xs text-neutral-600">
+      <button type="button" onClick={() => onOpen(channel)} className="inline-flex items-center gap-1 font-semibold text-neutral-800 hover:text-[var(--color-primary)]">
+        {t('admin.inventoryHealth.unitsN', { defaultValue: '{{n}} sold', n: fmtN(s.units) })}
+        <TrendArrow now={s.units} before={s.prevUnits} t={t} />
+      </button>
+      {s.revenue > 0 && <span className="tabular-nums">{fmtMoney(s.revenue)}</span>}
+      {style.bestsellerRank != null && (
+        <span className="rounded-full bg-amber-50 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800">
+          {t('admin.inventoryHealth.bestsellerRank', { defaultValue: 'Bestseller #{{n}}', n: style.bestsellerRank })}
+        </span>
+      )}
+      {others.map(([c, v]) => (
+        <button
+          key={c}
+          type="button"
+          onClick={() => onOpen(c as SalesChannel)}
+          className="tabular-nums text-neutral-500 hover:text-[var(--color-primary)]"
+        >
+          {channelLabel(c)} {fmtN(v.units)}
+        </button>
+      ))}
     </div>
   );
 }
