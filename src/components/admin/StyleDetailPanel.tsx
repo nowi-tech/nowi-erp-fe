@@ -221,8 +221,9 @@ export function StyleDetailPanel({
                 <thead className="text-[11px] uppercase tracking-wide text-neutral-500">
                   <tr>
                     <th className="py-1.5 text-left font-semibold">{t('admin.inventoryHealth.panel.size', { defaultValue: 'Size' })}</th>
-                    <th className="font-semibold">{t('admin.inventoryHealth.panel.sales', { defaultValue: 'Sales' })}</th>
+                    <th className="font-semibold">{t('admin.inventoryHealth.panel.ordered', { defaultValue: 'Ordered' })}</th>
                     <th className="font-semibold">{t('admin.inventoryHealth.panel.cancelled', { defaultValue: 'Cancelled' })}</th>
+                    <th className="font-semibold">{t('admin.inventoryHealth.panel.rto', { defaultValue: 'RTO' })}</th>
                     <th className="font-semibold">{t('admin.inventoryHealth.panel.delivered', { defaultValue: 'Delivered' })}</th>
                     <th className="font-semibold">{t('admin.inventoryHealth.panel.returned', { defaultValue: 'Returned' })}</th>
                   </tr>
@@ -233,6 +234,7 @@ export function StyleDetailPanel({
                       <td className="py-2 text-left font-semibold text-neutral-800">{s.size || '—'}</td>
                       <td>{s.ordered}</td>
                       <td>{s.cancelled}</td>
+                      <td>{s.rto}</td>
                       <td>{s.delivered}</td>
                       <td>
                         {s.returnRate == null ? (
