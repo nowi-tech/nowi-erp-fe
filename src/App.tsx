@@ -141,6 +141,10 @@ const OFFICE_HOME_ROLES: UserRole[] = [
  */
 function HomeRoute() {
   const { user } = useAuth();
+  // Everyone who can open Sales & Stock starts there; the Sampling dashboard moved to /sampling.
+  if (hasAnyRole(user, PRODUCTION_READ_ROLES)) {
+    return <Navigate to="/admin/analytics/inventory-health" replace />;
+  }
   if (hasAnyRole(user, OFFICE_HOME_ROLES)) {
     return <Home />;
   }
@@ -212,6 +216,16 @@ function App() {
                   <S>
                     <HomeRoute />
                   </S>
+                }
+              />
+              <Route
+                path="sampling"
+                element={
+                  <ProtectedRoute allowedRoles={OFFICE_HOME_ROLES}>
+                    <S>
+                      <Home />
+                    </S>
+                  </ProtectedRoute>
                 }
               />
             </Route>

@@ -368,6 +368,8 @@
       "grn": "GRN",
       "analyticsFulfilment": "Fulfilment",
       "inventoryHealth": "Inventory Health",
+      "salesStock": "Sales & Stock",
+      "salesStockFormer": "(Inventory Health)",
       "purchaseOrders": "Purchase orders"
     },
     "inventoryHealth": {

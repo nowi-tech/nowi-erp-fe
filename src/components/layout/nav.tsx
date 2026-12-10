@@ -34,6 +34,8 @@ export interface NavItem {
   end?: boolean;
   icon: React.ReactNode;
   labelKey: string;
+  /** Small second line under the label, e.g. a page's former name. */
+  subLabelKey?: string;
   roles: UserRole[];
 }
 
@@ -75,7 +77,7 @@ export const NAV_SECTIONS: NavSection[] = [
   {
     id: 'inventoryHealth',
     items: [
-      { to: '/admin/analytics/inventory-health', icon: <HeartPulse size={18} />, labelKey: 'admin.nav.inventoryHealth', roles: [...PRODUCTION_READ_ROLES] },
+      { to: '/admin/analytics/inventory-health', icon: <HeartPulse size={18} />, labelKey: 'admin.nav.salesStock', subLabelKey: 'admin.nav.salesStockFormer', roles: [...PRODUCTION_READ_ROLES] },
     ],
   },
   {
@@ -83,7 +85,7 @@ export const NAV_SECTIONS: NavSection[] = [
     titleKey: 'admin.nav.sections.productDevelopment',
     items: [
       // Unified office Home — every office role lands here.
-      { to: '/', end: true, icon: <LayoutDashboard size={18} />, labelKey: 'admin.nav.dashboard', roles: OFFICE_ROLES },
+      { to: '/sampling', end: true, icon: <LayoutDashboard size={18} />, labelKey: 'admin.nav.dashboard', roles: OFFICE_ROLES },
       // Old Sampling registry (the legacy Styles page). RETIRED from the nav —
       // the Dashboard ("Sampling") is now the single sampling surface. The
       // /styles ROUTE stays (the dashboard drill-down + intake still use it),
