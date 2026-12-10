@@ -1438,6 +1438,11 @@ function SalesLine({
         <span className={`font-bold tabular-nums ${s.units ? 'text-neutral-900' : 'text-neutral-500'}`}>{fmtN(s.units)}</span>
         <TrendArrow now={s.units} before={s.prevUnits} t={t} />
         <span className="tabular-nums text-neutral-500">· {fmtMoney(s.revenue)}</span>
+        {style.returns?.returnRate != null && (
+          <span className={`tabular-nums ${TONE_TEXT[returnTone(style.returns.returnRate)]}`}>
+            · {t('admin.inventoryHealth.styleReturns', { defaultValue: '{{rate}}% returns', rate: style.returns.returnRate })}
+          </span>
+        )}
         {channel !== 'all' && style.bestsellerRank != null && (
           <span className={RANK_CHIP}>
             {t('admin.inventoryHealth.bestsellerRank', { defaultValue: '#{{n}} bestseller', n: style.bestsellerRank })}
