@@ -2,7 +2,6 @@ import {
   LayoutDashboard,
   Users,
   Search,
-  BarChart3,
   TrendingUp,
   LineChart,
   HeartPulse,
@@ -120,9 +119,6 @@ export const NAV_SECTIONS: NavSection[] = [
     id: 'analytics',
     titleKey: 'admin.nav.sections.analytics',
     items: [
-      // Hidden from the nav on request; the /admin/production-kpis route stays live for direct URLs.
-      // ponytail: empty roles = hidden from all (roles.some(...) is false).
-      { to: '/admin/production-kpis', icon: <BarChart3 size={18} />, labelKey: 'admin.nav.productionKpis', roles: [] },
       { to: '/admin/sales-kpis', icon: <TrendingUp size={18} />, labelKey: 'admin.nav.salesKpis', roles: ['admin', 'viewer'] },
       { to: '/admin/analytics/fulfilment', icon: <LineChart size={18} />, labelKey: 'admin.nav.analyticsFulfilment', roles: ['admin', 'viewer'] },
     ],

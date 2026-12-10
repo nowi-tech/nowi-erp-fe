@@ -344,7 +344,6 @@
       "warehouses": "Warehouses",
       "settings": "Settings",
       "masterData": "Master data",
-      "productionKpis": "Production KPIs",
       "salesKpis": "Sales KPIs",
       "editRequests": "Edit requests",
       "floor": "Floor",
@@ -1146,22 +1145,6 @@
           "other": "Other"
         }
       }
-    },
-    "productionKpis": {
-      "title": "Production KPIs",
-      "subtitle": "Floor output across Yesterday, the Last 7 days, and the Last 30 days.",
-      "yesterday": "Yesterday",
-      "last7Days": "Last 7 days",
-      "last30Days": "Last 30 days",
-      "asOf": "As of date",
-      "loading": "Loading…",
-      "live": "Live · synced",
-      "notConnected": "Not connected",
-      "notLive": "Sheet not connected yet — KPIs will appear once it’s reachable.",
-      "updated": "Updated",
-      "failed": "Couldn’t load production KPIs",
-      "failedHint": "The request failed. Check your connection and try again.",
-      "retry": "Retry"
     },
     "locator": {
       "title": "Production",

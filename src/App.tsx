@@ -39,7 +39,6 @@ const SkuDetail = lazy(() => import('./pages/admin/SkuDetail'));
 const Dispatches = lazy(() => import('./pages/admin/Dispatches'));
 const DispatchDetail = lazy(() => import('./pages/admin/DispatchDetail'));
 const Warehouses = lazy(() => import('./pages/admin/Warehouses'));
-const ProductionKpis = lazy(() => import('./pages/admin/ProductionKpis'));
 const SalesKpis = lazy(() => import('./pages/admin/SalesKpis'));
 const InventoryHealth = lazy(() => import('./pages/admin/InventoryHealth'));
 const Production = lazy(() => import('./pages/admin/Production'));
@@ -278,20 +277,6 @@ function App() {
                   <ProtectedRoute allowedRoles={['admin', 'viewer', 'production_lead']}>
                   <S>
                     <Locator />
-                  </S>
-                  </ProtectedRoute>
-                }
-              />
-              {/* Production KPI dashboard (Google Sheet). Inherits the /admin
-                  parent guard: admin / viewer / production_lead. */}
-              <Route
-                path="production-kpis"
-                element={
-                  // Re-gated: the /admin parent was widened for production_editor,
-                  // which must NOT inherit unrelated surfaces.
-                  <ProtectedRoute allowedRoles={['admin', 'viewer', 'production_lead']}>
-                  <S>
-                    <ProductionKpis />
                   </S>
                   </ProtectedRoute>
                 }

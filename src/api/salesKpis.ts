@@ -1,6 +1,6 @@
 import { apiClient } from './apiClient';
 
-// Types co-located with the caller (same convention as productionKpis.ts).
+// Types co-located with the caller.
 
 export type SalesBucket = 'sales' | 'fulfilment';
 export type SalesFormat = 'currency' | 'number' | 'percent';
