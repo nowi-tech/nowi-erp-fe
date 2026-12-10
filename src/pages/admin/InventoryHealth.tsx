@@ -353,7 +353,8 @@ export default function InventoryHealth(): ReactNode {
       (entries) => {
         if (entries[0]?.isIntersecting) loadMoreRef.current();
       },
-      { rootMargin: '400px' },
+      // The list scrolls in its own box, so watch that box, not the window.
+      { root: node.closest('[data-ih-scroll]'), rootMargin: '400px' },
     );
     io.observe(node);
     observerRef.current = io;
@@ -862,6 +863,8 @@ export default function InventoryHealth(): ReactNode {
                 </span>
               </div>
 
+              {/* Its own scroll box, so the column header can pin at the top while the page stays put. */}
+              <div data-ih-scroll className="max-h-[calc(100vh-7.5rem)] overflow-y-auto">
               {/* The first load shows a skeleton; later queries keep the old rows, dimmed, until the new ones land. */}
               {loading && !styles.length ? (
                 <div aria-busy aria-label={t('admin.inventoryHealth.loading', { defaultValue: 'Loading…' })}>
@@ -893,7 +896,7 @@ export default function InventoryHealth(): ReactNode {
                   className={`space-y-2.5 bg-neutral-100 p-2.5 transition-opacity ${loading ? 'pointer-events-none opacity-50' : ''}`}
                 >
                   <div
-                    className="sticky top-14 z-10 -mx-2.5 -mt-2.5 hidden gap-3 bg-neutral-100 px-6 pb-1.5 pt-2.5 text-[11px] font-semibold uppercase tracking-wide lg:grid"
+                    className="sticky top-0 z-10 -mx-2.5 -mt-2.5 hidden gap-3 bg-neutral-100 px-6 pb-1.5 pt-2.5 text-[11px] font-semibold uppercase tracking-wide lg:grid"
                     style={{ gridTemplateColumns: GRID, color: HEADER_INK }}
                   >
                     <span>{t('admin.inventoryHealth.col.size', { defaultValue: 'Size' })}</span>
@@ -965,6 +968,7 @@ export default function InventoryHealth(): ReactNode {
                   )}
                 </div>
               )}
+              </div>
             </section>
           </>
         ) : error ? (
