@@ -373,7 +373,7 @@
       "purchaseOrders": "Purchase orders"
     },
     "inventoryHealth": {
-      "title": "Inventory Health",
+      "title": "Sales & Stock",
       "subtitle": "Sizes running low or out — grouped by style, with each size’s trend and what to make next.",
       "refresh": "Refresh",
       "syncing": "Syncing…",
@@ -440,8 +440,7 @@
       "categoryAll": "All categories",
       "sortBy": "Sort by",
       "sort": {
-        "default": "Sort: Default",
-        "best": "Best seller",
+        "default": "Sort: Most urgent",
         "newest": "What’s new",
         "revenue": "Top revenue"
       },

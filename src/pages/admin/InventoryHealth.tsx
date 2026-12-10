@@ -803,7 +803,7 @@ export default function InventoryHealth(): ReactNode {
             {/* One unified panel — the Sampling "style tracking" treatment: lens
                 tabs · search + view filter · table · footer all share a single
                 bordered card. */}
-            <section className="overflow-hidden rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface)] shadow-sm">
+            <section className="overflow-clip rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface)] shadow-sm">
               {/* Tabs row — QueueTabs' own bottom border is the divider. */}
               <div className="px-4 pt-3">
                 <QueueTabs tabs={lensTabs} active={filter} onSelect={selectFilter} />
@@ -893,7 +893,7 @@ export default function InventoryHealth(): ReactNode {
                   className={`space-y-2.5 bg-neutral-100 p-2.5 transition-opacity ${loading ? 'pointer-events-none opacity-50' : ''}`}
                 >
                   <div
-                    className="sticky top-0 z-10 -mx-2.5 -mt-2.5 hidden gap-3 bg-neutral-100 px-6 pb-1.5 pt-2.5 text-[11px] font-semibold uppercase tracking-wide lg:grid"
+                    className="sticky top-14 z-10 -mx-2.5 -mt-2.5 hidden gap-3 bg-neutral-100 px-6 pb-1.5 pt-2.5 text-[11px] font-semibold uppercase tracking-wide lg:grid"
                     style={{ gridTemplateColumns: GRID, color: HEADER_INK }}
                   >
                     <span>{t('admin.inventoryHealth.col.size', { defaultValue: 'Size' })}</span>
