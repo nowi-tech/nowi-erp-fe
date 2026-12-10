@@ -32,7 +32,7 @@ import {
 // Recharts ships only with the Fulfilment page.
 const CancellationSection = lazy(() => import('@/components/admin/CancellationSection'));
 
-const CHANNELS: SalesChannel[] = ['all', 'myntra', 'shopify', 'wishlink', 'flipkart'];
+const CHANNELS: SalesChannel[] = ['all', 'myntra', 'shopify', 'snapmint', 'wishlink', 'flipkart'];
 
 /** Per-bucket accent — cards in a bucket share a colour so groups read at a glance. */
 const BUCKET_ACCENT: Record<SalesBucket, string> = {

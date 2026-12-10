@@ -66,7 +66,7 @@ export interface SalesKpisResponse {
 export type SalesInventoryView = 'all' | 'real' | 'virtual';
 
 /** One marketplace, or all of them. */
-export type SalesChannel = 'all' | 'myntra' | 'shopify' | 'wishlink' | 'flipkart';
+export type SalesChannel = 'all' | 'myntra' | 'shopify' | 'snapmint' | 'wishlink' | 'flipkart';
 
 function rangeParams(
   from: string,
