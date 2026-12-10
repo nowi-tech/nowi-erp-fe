@@ -18,7 +18,8 @@ export function FilterRail({
   className?: string;
 }) {
   return (
-    <div className="flex">
+    // A rail wider than a phone scrolls sideways on its own.
+    <div className="flex max-w-full overflow-x-auto">
       <div
         className={cn(
           'inline-flex flex-wrap items-stretch gap-2.5 self-start rounded-xl border border-neutral-200 bg-white p-1.5 shadow-sm',
