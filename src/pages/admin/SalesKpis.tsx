@@ -20,6 +20,8 @@ import {
   getTopItems,
   type CancellationSection as CancellationData,
   type SalesChannel,
+  SALES_CHANNELS,
+  channelName,
   type SalesInventoryView,
   type SalesBucket,
   type SalesFormat,
@@ -32,7 +34,6 @@ import {
 // Recharts ships only with the Fulfilment page.
 const CancellationSection = lazy(() => import('@/components/admin/CancellationSection'));
 
-const CHANNELS: SalesChannel[] = ['all', 'myntra', 'shopify', 'snapmint', 'wishlink', 'flipkart'];
 
 /** Per-bucket accent — cards in a bucket share a colour so groups read at a glance. */
 const BUCKET_ACCENT: Record<SalesBucket, string> = {
@@ -260,11 +261,9 @@ export default function SalesKpis({
                 value={channel}
                 onChange={setChannel}
                 ariaLabel={t('admin.salesKpis.channel.group', { defaultValue: 'Channel' })}
-                options={CHANNELS.map((c) => ({
+                options={SALES_CHANNELS.map((c) => ({
                   value: c,
-                  label: t(`admin.salesKpis.channel.${c}`, {
-                    defaultValue: c === 'all' ? 'All channels' : c[0].toUpperCase() + c.slice(1),
-                  }),
+                  label: t(`admin.salesKpis.channel.${c}`, { defaultValue: channelName(c) }),
                 }))}
               />
             </FilterRail>

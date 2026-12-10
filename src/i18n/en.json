@@ -511,7 +511,7 @@
       },
       "topItemsEmpty": "No sales in this range.",
       "topItemsFailed": "Could not load the top items.",
-      "upload": "Upload report",
+      "upload": "Upload orders report",
       "uploading": "Importing…",
       "uploaded_one": "{{count, number}} order line imported, {{from}} to {{to}}.",
       "uploaded_other": "{{count, number}} order lines imported, {{from}} to {{to}}.",

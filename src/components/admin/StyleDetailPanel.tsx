@@ -7,6 +7,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/components/ui/toast';
 import { apiErrorMessage } from '@/api/apiClient';
+import { SALES_CHANNELS, channelName, type SalesChannel } from '@/api/salesKpis';
 import {
   addStyleRemark,
   getStyleDetails,
@@ -26,6 +27,8 @@ export function StyleDetailPanel({
   from,
   to,
   inventory,
+  channel,
+  onChannelChange,
   onClose,
   onRemarkAdded,
   onOpenStylePage,
@@ -36,6 +39,9 @@ export function StyleDetailPanel({
   from: string;
   to: string;
   inventory: InventoryView;
+  /** Whose per-size sales and returns the panel shows. */
+  channel: SalesChannel;
+  onChannelChange: (c: SalesChannel) => void;
   onClose: () => void;
   onRemarkAdded: (styleKey: string, remark: StyleRemark) => void;
   onOpenStylePage: (erpId: number) => void;
@@ -73,13 +79,13 @@ export function StyleDetailPanel({
     let stale = false;
     setDetails(null);
     setFailed(false);
-    getStyleDetails(styleKey, from, to, inventory)
+    getStyleDetails(styleKey, from, to, inventory, channel)
       .then((d) => !stale && setDetails(d))
       .catch(() => !stale && setFailed(true));
     return () => {
       stale = true;
     };
-  }, [styleKey, from, to, inventory, tick]);
+  }, [styleKey, from, to, inventory, channel, tick]);
 
   const save = async (): Promise<void> => {
     if (!style || !draft.trim()) return;
@@ -187,13 +193,29 @@ export function StyleDetailPanel({
             tail={
               details
                 ? t('admin.inventoryHealth.panel.window', {
-                    defaultValue: '{{from}} – {{to}} · Myntra',
+                    defaultValue: '{{from}} – {{to}} · {{channel}}',
                     from: dayLabel(details.from),
                     to: dayLabel(details.to),
+                    channel: channelName(channel),
                   })
                 : undefined
             }
           >
+            <div role="group" aria-label={t('admin.inventoryHealth.panel.channel', { defaultValue: 'Channel' })} className="mb-3 flex flex-wrap gap-1">
+              {SALES_CHANNELS.map((c) => (
+                <button
+                  key={c}
+                  type="button"
+                  aria-pressed={channel === c}
+                  onClick={() => onChannelChange(c)}
+                  className={`rounded-md px-2.5 py-1 text-xs font-semibold transition ${
+                    channel === c ? 'bg-[var(--color-primary)] text-[var(--color-primary-foreground)]' : 'bg-neutral-100 text-neutral-600 hover:bg-neutral-200'
+                  }`}
+                >
+                  {t(`admin.salesKpis.channel.${c}`, { defaultValue: c === 'all' ? 'All' : channelName(c) })}
+                </button>
+              ))}
+            </div>
             <div className="overflow-x-auto">
               <table className="w-full text-right tabular-nums">
                 <thead className="text-[11px] uppercase tracking-wide text-neutral-500">
@@ -226,7 +248,9 @@ export function StyleDetailPanel({
             </div>
             {details && details.sizes.length === 0 && (
               <p className="mt-2 text-neutral-500">
-                {t('admin.inventoryHealth.panel.noSales', { defaultValue: 'No Myntra orders for these dates.' })}
+                {channel === 'all'
+                  ? t('admin.inventoryHealth.panel.noSalesAll', { defaultValue: 'No orders for these dates.' })
+                  : t('admin.inventoryHealth.panel.noSales', { defaultValue: 'No {{channel}} orders for these dates.', channel: channelName(channel) })}
               </p>
             )}
             {failed && (

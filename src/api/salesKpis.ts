@@ -67,6 +67,12 @@ export type SalesInventoryView = 'all' | 'real' | 'virtual';
 
 /** One marketplace, or all of them. */
 export type SalesChannel = 'all' | 'myntra' | 'shopify' | 'snapmint' | 'wishlink' | 'flipkart';
+export const SALES_CHANNELS: SalesChannel[] = ['all', 'myntra', 'shopify', 'snapmint', 'wishlink', 'flipkart'];
+
+/** Display name; `all` reads "All channels". */
+export function channelName(c: string): string {
+  return c === 'all' ? 'All channels' : c[0].toUpperCase() + c.slice(1);
+}
 
 function rangeParams(
   from: string,

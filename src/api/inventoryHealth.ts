@@ -1,4 +1,5 @@
 import { apiClient } from './apiClient';
+import type { SalesChannel } from './salesKpis';
 
 // Types co-located with the caller (same convention as salesKpis.ts).
 
@@ -13,7 +14,14 @@ export type Aging = 'active' | 'slow' | 'dead';
 /** Every list lens the server accepts: urgency tiers + aging + new arrivals.
  *  `out` = every size gone; `cut` = only some (a broken size ladder). */
 export type FilterKey =
-  | 'all' | 'out' | 'cut' | 'critical' | 'watch' | 'slow' | 'dead' | 'new' | 'disabled' | 'paused';
+  | 'all' | 'out' | 'cut' | 'critical' | 'watch' | 'slow' | 'dead' | 'new' | 'disabled' | 'paused' | 'best';
+
+/** One channel's units and revenue over the window, and units over the same-length window before it. */
+export interface ChannelSales {
+  units: number;
+  revenue: number;
+  prevUnits: number;
+}
 
 /** One size row (per SKU). */
 export interface InventorySize {
@@ -127,6 +135,12 @@ export interface InventoryStyle {
   /** Page rows only: null = no lot with fabric + estimate on record. */
   fabric?: StyleFabric | null;
   latestRemark?: StyleRemark | null;
+  /** Units and revenue per channel; cancelled lines left out. */
+  channels?: Record<string, ChannelSales>;
+  /** The chosen channel's sales (every channel summed under All). */
+  sales?: ChannelSales;
+  /** Place on the chosen channel's bestseller list; null = not on it. */
+  bestsellerRank?: number | null;
 }
 
 export interface InventoryKpis {
@@ -151,6 +165,11 @@ export interface InventoryKpis {
   paused: number;
   totalStyles: number;
   totalSkus: number;
+  /** The chosen channel's units over the window and the window before it. */
+  unitsSold?: number;
+  prevUnitsSold?: number;
+  /** Styles on the chosen channel's bestseller list(s). */
+  bestsellers?: number;
 }
 
 export interface InventoryHealthResponse {
@@ -169,6 +188,8 @@ export interface InventoryHealthResponse {
   categories: string[];
   /** One page of style groups (server-side filtered/trimmed/sorted/sliced). */
   styles: InventoryStyle[];
+  /** Bestseller sheet codes that match no style card. */
+  bestsellerUnmatched?: string[];
 }
 
 /** Real/virtual inventory view: virtual = has China-warehouse stock. */
@@ -191,6 +212,7 @@ export interface InventoryHealthParams {
   excludeInProduction?: boolean;
   /** A search also matches older versions, paused and disabled styles (within the lens). */
   includeHidden?: boolean;
+  channel?: SalesChannel;
 }
 
 /** GET /api/inventory-health — one page of the per-size stockout forecast.
@@ -209,6 +231,7 @@ export function getInventoryHealth(params: InventoryHealthParams = {}): Promise<
   if (params.sortDir) q.sortDir = params.sortDir;
   if (params.excludeInProduction) q.excludeInProduction = '1';
   if (params.includeHidden) q.includeHidden = '1';
+  if (params.channel && params.channel !== 'all') q.channel = params.channel;
   return apiClient.get<InventoryHealthResponse>('/api/inventory-health', { params: q }).then((r) => r.data);
 }
 
@@ -249,10 +272,11 @@ export function getStyleDetails(
   from: string,
   to: string,
   inventory: InventoryView,
+  channel: SalesChannel = 'all',
 ): Promise<StyleDetails> {
   return apiClient
     .get<StyleDetails>('/api/inventory-health/style-details', {
-      params: { styleKey, from: from || undefined, to: to || undefined, inventory },
+      params: { styleKey, from: from || undefined, to: to || undefined, inventory, channel: channel === 'all' ? undefined : channel },
     })
     .then((r) => r.data);
 }
