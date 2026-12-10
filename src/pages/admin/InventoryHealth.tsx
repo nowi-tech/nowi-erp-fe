@@ -2,19 +2,17 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { SortHeader } from '@/components/ui/sort-header';
 import { useTranslation } from 'react-i18next';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
-import { RefreshCw, ArrowUp, ArrowDown, ArrowUpRight, Minus, Ban, RotateCcw, Sparkles, Copy, Check, Factory, Plus, Pause, Play, MessageSquare, TriangleAlert } from 'lucide-react';
+import { RefreshCw, ArrowUp, ArrowDown, Minus, Copy, Check, TriangleAlert } from 'lucide-react';
 import { apiErrorMessage } from '@/api/apiClient';
 import { MyntraUploadButton } from '@/components/admin/MyntraUploadButton';
-import { FabricPill, StyleDetailPanel, returnTone, TONE_CHIP, TONE_TEXT } from '@/components/admin/StyleDetailPanel';
+import { FabricPill, StyleDetailPanel, returnTone, TONE_TEXT } from '@/components/admin/StyleDetailPanel';
 import { SearchInput } from '@/components/ui/search-input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useToast } from '@/components/ui/toast';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
-import { Button } from '@/components/ui/button';
 import {
   FilterRail,
   FilterRailDivider,
-  FilterRailSegments,
   RAIL_SELECT_CLASS,
 } from '@/components/ui/filter-rail';
 import { todayISO } from '@/lib/date';
@@ -128,26 +126,12 @@ function fmtN(n: number): string {
   return n.toLocaleString('en-IN', { maximumFractionDigits: 0 });
 }
 
-/** A money fact chip on the style header — same shape as a channel chip, no link.
- *  `tail` (the window) is lightened so the pair reads as one fact. */
-function StatChip({ label, tail, tone = TONE_CHIP.good }: { label: string; tail: string; tone?: string }): ReactNode {
-  return (
-    <span className={`inline-flex shrink-0 items-center rounded border px-1.5 py-0.5 text-[10px] font-semibold tabular-nums ${tone}`}>
-      {label}
-      <span className="ml-1 font-normal opacity-75">· {tail}</span>
-    </span>
-  );
-}
-
 /** A click on a button or link inside a clickable card does its own thing, not open the panel. */
 function isControl(target: EventTarget): boolean {
   // A drag to select text (a SKU to copy) also ends in a click.
   if (window.getSelection()?.toString()) return true;
   return target instanceof Element && target.closest('button, a, input, select, textarea, label, [role="button"]') != null;
 }
-
-/** `X(2)` and `X` share remarks: the server keys them by the base code. */
-const baseKey = (k: string): string => k.replace(/\(\d+\)$/, '');
 
 /** Whole rupees, Indian grouping. */
 function fmtMoney(n: number): string {
@@ -309,10 +293,9 @@ export default function InventoryHealth(): ReactNode {
   // Sending a style to the pipeline is a production action — a different set
   // (the page itself is open to every production reader).
   const canProduce = hasAnyRole(user, PRODUCTION_WRITE_ROLES);
-  // Pending disable/enable or pause/resume, for one style or the ticked ones.
+  // Pending disable/enable or pause/resume for one style.
   const [confirmFlag, setConfirmFlag] = useState<{ flag: StyleFlag; keys: string[]; next: boolean } | null>(null);
   const [flagBusy, setFlagBusy] = useState(false);
-  const [selected, setSelected] = useState<Set<string>>(new Set());
 
   // Fetch one server page for the current query (server filters/trims/sorts/slices).
   const load = useCallback(
@@ -374,7 +357,6 @@ export default function InventoryHealth(): ReactNode {
     setLoading(true);
     setError(false);
     setLoadMoreError(false);
-    setSelected(new Set());
     loadingMoreRef.current = false;
     load(0)
       .then((d) => {
@@ -417,21 +399,6 @@ export default function InventoryHealth(): ReactNode {
       .catch(() => {});
   };
   const searching = debouncedSearch.trim() !== '';
-  const canBulk = canPause || canDisable;
-  // Older versions are search-only and carry no actions.
-  const selectable = canBulk ? styles.filter((s) => !s.superseded) : [];
-  // Count only ticked cards still on screen; a reload can replace the list under the ticks.
-  const picked = selectable.filter((s) => selected.has(s.styleKey)).map((s) => s.styleKey);
-  const allSelected = selectable.length > 0 && picked.length === selectable.length;
-  const toggleSelect = (key: string): void =>
-    setSelected((prev) => {
-      const next = new Set(prev);
-      if (!next.delete(key)) next.add(key);
-      return next;
-    });
-  // On a flag's own tab the action undoes it (Resume / Enable).
-  const askBulk = (flag: StyleFlag): void =>
-    setConfirmFlag({ flag, keys: picked, next: filter !== FLAG_TAB[flag] });
 
   // Append the next page when the sentinel scrolls into view.
   const loadMore = useCallback(() => {
@@ -599,9 +566,7 @@ export default function InventoryHealth(): ReactNode {
     try {
       await (flag === 'paused' ? setStylesPaused(keys, next) : setStylesDiscontinued(keys, next));
       toast.show(
-        keys.length > 1
-          ? t('admin.inventoryHealth.bulkDone', { defaultValue: '{{n}} styles updated.', n: keys.length })
-          : flag === 'paused'
+        flag === 'paused'
             ? next
               ? t('admin.inventoryHealth.pauseDone', { defaultValue: 'Tracking paused.' })
               : t('admin.inventoryHealth.resumeDone', { defaultValue: 'Back on the list.' })
@@ -611,7 +576,6 @@ export default function InventoryHealth(): ReactNode {
         'success',
       );
       patchStyles(keys, { [flag]: next }, leavesTab(flag, next, filter, searching));
-      setSelected((prev) => new Set([...prev].filter((k) => !keys.includes(k))));
       setConfirmFlag(null);
     } catch (e) {
       toast.show(apiErrorMessage(e) ?? t('admin.inventoryHealth.updateFailed', { defaultValue: 'Couldn’t update. Please try again.' }), 'error');
@@ -696,59 +660,49 @@ export default function InventoryHealth(): ReactNode {
         </div>
 
         <FilterRail className="mt-4">
-          <FilterRailSegments
-            value={inventory}
-            onChange={setInventory}
-            ariaLabel={t('admin.inventoryHealth.inv.group', { defaultValue: 'Stock' })}
-            options={(['all', 'real', 'virtual'] as const).map((v) => ({
-              value: v,
-              label: t(`admin.inventoryHealth.inv.${v}`, {
-                defaultValue: v === 'all' ? 'All stock' : v === 'real' ? 'Real' : 'Virtual',
-              }),
-            }))}
-          />
+          <RailField label={t('admin.inventoryHealth.inv.group', { defaultValue: 'Stock' })}>
+            <select value={inventory} onChange={(e) => setInventory(e.target.value as typeof inventory)} className={RAIL_SELECT_CLASS}>
+              {(['all', 'real', 'virtual'] as const).map((v) => (
+                <option key={v} value={v}>
+                  {t(`admin.inventoryHealth.inv.${v}`, { defaultValue: v === 'all' ? 'All stock' : v === 'real' ? 'Real' : 'Virtual' })}
+                </option>
+              ))}
+            </select>
+          </RailField>
           <FilterRailDivider />
-          <select
-            value={channel}
-            onChange={(e) => setChannel(e.target.value as SalesChannel)}
-            className={RAIL_SELECT_CLASS}
-            aria-label={t('admin.inventoryHealth.channel', { defaultValue: 'Channel' })}
-          >
-            {SALES_CHANNELS.map((c) => (
-              <option key={c} value={c}>{channelLabel(c)}</option>
-            ))}
-          </select>
+          <RailField label={t('admin.inventoryHealth.channel', { defaultValue: 'Channel' })}>
+            <select value={channel} onChange={(e) => setChannel(e.target.value as SalesChannel)} className={RAIL_SELECT_CLASS}>
+              {SALES_CHANNELS.map((c) => (
+                <option key={c} value={c}>{channelLabel(c)}</option>
+              ))}
+            </select>
+          </RailField>
           <FilterRailDivider />
-          <select
-            value={category}
-            onChange={(e) => setCategory(e.target.value)}
-            className={`${RAIL_SELECT_CLASS} max-w-[11rem]`}
-            aria-label={t('admin.inventoryHealth.filterCategory', { defaultValue: 'Category' })}
-          >
-            <option value="">{t('admin.inventoryHealth.categoryAll', { defaultValue: 'All categories' })}</option>
-            {categories.map((c) => (
-              <option key={c} value={c}>{c}</option>
-            ))}
-          </select>
+          <RailField label={t('admin.inventoryHealth.filterCategory', { defaultValue: 'Category' })}>
+            <select value={category} onChange={(e) => setCategory(e.target.value)} className={`${RAIL_SELECT_CLASS} max-w-[11rem]`}>
+              <option value="">{t('admin.inventoryHealth.categoryAll', { defaultValue: 'All categories' })}</option>
+              {categories.map((c) => (
+                <option key={c} value={c}>{c}</option>
+              ))}
+            </select>
+          </RailField>
           <FilterRailDivider />
-          <select
-            value={sortKey ?? 'default'}
-            onChange={(e) => onSortPick(e.target.value as SortKey | 'default')}
-            className={RAIL_SELECT_CLASS}
-            aria-label={t('admin.inventoryHealth.sortBy', { defaultValue: 'Sort by' })}
-          >
-            <option value="default">{t('admin.inventoryHealth.sort.default', { defaultValue: 'Sort: Default' })}</option>
-            {SORT_KEYS.map((k) => (
-              <option key={k} value={k}>{t(`admin.inventoryHealth.sort.${k}`, { defaultValue: SORT_LABEL[k] })}</option>
-            ))}
-          </select>
+          <RailField label={t('admin.inventoryHealth.sortBy', { defaultValue: 'Sort' })}>
+            <select value={sortKey ?? 'default'} onChange={(e) => onSortPick(e.target.value as SortKey | 'default')} className={RAIL_SELECT_CLASS}>
+              <option value="default">{t('admin.inventoryHealth.sort.default', { defaultValue: 'Default' })}</option>
+              {SORT_KEYS.map((k) => (
+                <option key={k} value={k}>{t(`admin.inventoryHealth.sort.${k}`, { defaultValue: SORT_LABEL[k] })}</option>
+              ))}
+            </select>
+          </RailField>
           <FilterRailDivider />
-          <FilterRailSegments
-            value={String(days)}
-            onChange={(v) => setUrl({ days: v === '30' ? null : v })}
-            ariaLabel={t('admin.inventoryHealth.duration', { defaultValue: 'Duration' })}
-            options={DURATIONS.map((d) => ({ value: String(d), label: t('admin.inventoryHealth.days', { defaultValue: '{{n}} days', n: d }) }))}
-          />
+          <RailField label={t('admin.inventoryHealth.duration', { defaultValue: 'Duration' })}>
+            <select value={String(days)} onChange={(e) => setUrl({ days: e.target.value === '30' ? null : e.target.value })} className={RAIL_SELECT_CLASS}>
+              {DURATIONS.map((d) => (
+                <option key={d} value={String(d)}>{t('admin.inventoryHealth.lastDays', { defaultValue: 'Last {{n}} days', n: d })}</option>
+              ))}
+            </select>
+          </RailField>
         </FilterRail>
       </div>
 
@@ -818,42 +772,6 @@ export default function InventoryHealth(): ReactNode {
                   onChange={setSearchText}
                   placeholder={t('admin.inventoryHealth.search', { defaultValue: 'Search style, size or name…' })}
                 />
-                {selectable.length > 0 && (
-                  <label className="flex items-center gap-2 text-[12px] font-medium text-[var(--color-muted-foreground)]">
-                    <input
-                      type="checkbox"
-                      className="h-4 w-4 accent-[var(--color-primary)]"
-                      checked={allSelected}
-                      disabled={flagBusy}
-                      onChange={() => setSelected(allSelected ? new Set() : new Set(selectable.map((s) => s.styleKey)))}
-                    />
-                    {t('admin.inventoryHealth.selectAll', { defaultValue: 'Select all' })}
-                  </label>
-                )}
-                {picked.length > 0 && (
-                  <div className="flex items-center gap-2">
-                    <span className="text-[12px] font-semibold tabular-nums">
-                      {t('admin.inventoryHealth.selectedN', { defaultValue: '{{n}} selected', n: picked.length })}
-                    </span>
-                    {canPause && (
-                      <Button size="sm" variant="outline" disabled={flagBusy} onClick={() => askBulk('paused')}>
-                        {filter === 'paused'
-                          ? t('admin.inventoryHealth.resumeConfirm', { defaultValue: 'Resume' })
-                          : t('admin.inventoryHealth.pauseConfirm', { defaultValue: 'Pause' })}
-                      </Button>
-                    )}
-                    {canDisable && (
-                      <Button size="sm" variant="outline" disabled={flagBusy} onClick={() => askBulk('discontinued')}>
-                        {filter === 'disabled'
-                          ? t('admin.inventoryHealth.restoreConfirm', { defaultValue: 'Enable' })
-                          : t('admin.inventoryHealth.discontinueConfirm', { defaultValue: 'Disable' })}
-                      </Button>
-                    )}
-                    <Button size="sm" variant="ghost" disabled={flagBusy} onClick={() => setSelected(new Set())}>
-                      {t('common.clear', { defaultValue: 'Clear' })}
-                    </Button>
-                  </div>
-                )}
                 <span className="ml-auto shrink-0 text-[12px] tabular-nums text-[var(--color-muted-foreground)]">
                   {loading ? (
                     <Skeleton className="inline-block h-3.5 w-16 rounded align-middle" />
@@ -889,14 +807,13 @@ export default function InventoryHealth(): ReactNode {
                   {t('admin.inventoryHealth.empty', { defaultValue: 'Nothing matches this filter.' })}
                 </div>
               ) : (
-                // Grey list — column labels + floating white style cards (gap on
-                // every side); the header sits inside the grey area to stay aligned.
+                // Column labels pinned on top, then the white style cards.
                 <div
                   aria-busy={loading}
-                  className={`space-y-2.5 bg-neutral-100 p-2.5 transition-opacity ${loading ? 'pointer-events-none opacity-50' : ''}`}
+                  className={`space-y-3 bg-white p-2.5 transition-opacity ${loading ? 'pointer-events-none opacity-50' : ''}`}
                 >
                   <div
-                    className="sticky top-0 z-10 -mx-2.5 -mt-2.5 hidden gap-3 bg-neutral-100 px-6 pb-1.5 pt-2.5 text-[11px] font-semibold uppercase tracking-wide lg:grid"
+                    className="sticky top-0 z-10 -mx-2.5 -mt-2.5 hidden gap-3 border-b border-neutral-200 bg-white px-6 pb-1.5 pt-2.5 text-[11px] font-semibold uppercase tracking-wide lg:grid"
                     style={{ gridTemplateColumns: GRID, color: HEADER_INK }}
                   >
                     <span>{t('admin.inventoryHealth.col.size', { defaultValue: 'Size' })}</span>
@@ -923,8 +840,7 @@ export default function InventoryHealth(): ReactNode {
                         onRequestPause={(styleKey, next) => setConfirmFlag({ flag: 'paused', keys: [styleKey], next })}
                         onCreateErp={() => setCreateFor(style)}
                         onRequestDiscontinue={(styleKey, next) => setConfirmFlag({ flag: 'discontinued', keys: [styleKey], next })}
-                        selected={selected.has(style.styleKey)}
-                        onToggleSelect={canBulk && !style.superseded ? () => toggleSelect(style.styleKey) : undefined}
+                        days={days}
                         onOpenDetails={(ch) => showDetail(style, ch)}
                         onOpenPipeline={
                           canSeePipeline
@@ -1006,9 +922,6 @@ export default function InventoryHealth(): ReactNode {
         onOpenStylePage={(id) => openStyle(id)}
         onOpenFamily={(m) => void openFamilyMember(m)}
         canRemark={canProduce}
-        onRemarkAdded={(key, remark) =>
-          setStyles((prev) => prev.map((x) => (baseKey(x.styleKey) === baseKey(key) ? { ...x, latestRemark: remark } : x)))
-        }
       />
       <FlagConfirmDialog
         pending={confirmFlag}
@@ -1028,7 +941,7 @@ function ChannelChips({ links }: { links: { channel: string; url: string }[] }):
   const shown = links.filter((l) => isHttpUrl(l.url));
   if (!shown.length) return null;
   return (
-    <span className="flex shrink-0 items-center gap-1">
+    <>
       {shown.map((l) => (
         <a
           key={l.channel}
@@ -1037,13 +950,12 @@ function ChannelChips({ links }: { links: { channel: string; url: string }[] }):
           rel="noopener noreferrer"
           onClick={(e) => e.stopPropagation()}
           title={`Open on ${l.channel}`}
-          className="inline-flex items-center gap-1 rounded border border-neutral-300 px-1.5 py-0.5 text-[10px] font-semibold text-neutral-700 hover:bg-neutral-100"
+          className="inline-flex min-h-6 items-center rounded-[5px] border border-neutral-300 px-[7px] text-[11px] font-semibold text-neutral-700 hover:bg-neutral-100"
         >
-          {l.channel}
-          <ArrowUpRight size={10} className="text-neutral-400" />
+          {l.channel} ↗
         </a>
       ))}
-    </span>
+    </>
   );
 }
 
@@ -1134,8 +1046,7 @@ function StyleGroup({
   onRequestDiscontinue,
   onOpenDetails,
   onOpenPipeline,
-  selected,
-  onToggleSelect,
+  days,
   t,
 }: {
   style: InventoryStyle;
@@ -1155,9 +1066,7 @@ function StyleGroup({
   onOpenDetails: (channel?: SalesChannel) => void;
   /** Opens the Production page on that tab for this style; absent without pipeline access. */
   onOpenPipeline?: (tab: 'planning' | 'in_production') => void;
-  selected: boolean;
-  /** Absent when this card can't be ticked for a bulk action. */
-  onToggleSelect?: () => void;
+  days: number;
   t: ReturnType<typeof useTranslation>['t'];
 }): ReactNode {
   const linked = style.linkedStyleId != null;
@@ -1173,180 +1082,93 @@ function StyleGroup({
   const pipelineTotal = style.pipelineTotal;
   return (
     <div
-      className={`overflow-hidden rounded-[var(--radius-md)] border border-neutral-200 bg-white shadow-sm ${
+      className={`overflow-hidden rounded-xl border border-neutral-200 bg-white ${
         style.discontinued || !listed || (style.paused && dimPaused) ? 'opacity-60' : ''
       }`}
     >
-      {/* Style header — product image + code + status pills, over its (always
-          visible) size rows. Reads as a product card. */}
-      <div
-        onClick={(e) => !isControl(e.target) && onOpenDetails()}
-        className="flex cursor-pointer items-center gap-3 border-b border-neutral-100 bg-white px-4 py-3.5 hover:bg-neutral-50/60"
-      >
-        {onToggleSelect && (
-          <input
-            type="checkbox"
-            className="h-4 w-4 shrink-0 accent-[var(--color-primary)]"
-            checked={selected}
-            onChange={onToggleSelect}
-            aria-label={t('admin.inventoryHealth.selectStyle', { defaultValue: 'Select {{style}}', style: style.displayKey })}
-          />
-        )}
-        <HoverThumbnail src={imageUrl} alt={style.displayKey} size={48} radius="10px" />
-        <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-            <button
-              type="button"
-              onClick={() => onOpenDetails()}
-              className="truncate text-[15px] font-semibold text-neutral-900 hover:text-[var(--color-primary)]"
-            >
-              {style.displayKey}
-            </button>
-            <UrgencyPill urgency={style.worstUrgency} stockout={style.stockout} />
+      <div className="flex flex-wrap items-center gap-3 px-4 pb-2.5 pt-3.5">
+        <HoverThumbnail src={imageUrl} alt={style.displayKey} size={48} radius="8px" />
+        <div className="min-w-[220px] flex-1">
+          <button
+            type="button"
+            onClick={() => onOpenDetails()}
+            className="text-[17px] font-bold text-neutral-900 hover:text-[var(--color-primary)]"
+          >
+            {style.displayKey}
+          </button>
+          <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
             {style.isNew && (
-              <span className="inline-flex items-center gap-1 rounded-full border border-[var(--color-primary)]/30 bg-[var(--color-primary)]/[0.08] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--color-primary)]">
-                <Sparkles size={10} />
+              <span className={`${CARD_CHIP} border-blue-200 bg-blue-50 text-blue-700`}>
                 {t('admin.inventoryHealth.newBadge', { defaultValue: 'New arrival' })}
               </span>
             )}
             {style.discontinued && (
-              <span className="inline-flex items-center rounded border border-neutral-300 bg-neutral-100 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-neutral-500">
-                {t('admin.inventoryHealth.discontinuedBadge', { defaultValue: 'disabled' })}
-              </span>
+              <span className={`${CARD_CHIP} ${CARD_CHIP_MUTED}`}>{t('admin.inventoryHealth.discontinuedBadge', { defaultValue: 'Disabled' })}</span>
             )}
             {style.superseded && (
-              <span className="inline-flex items-center rounded border border-neutral-300 bg-neutral-100 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-neutral-500">
-                {t('admin.inventoryHealth.supersededBadge', { defaultValue: 'older version' })}
-              </span>
+              <span className={`${CARD_CHIP} ${CARD_CHIP_MUTED}`}>{t('admin.inventoryHealth.supersededBadge', { defaultValue: 'Older version' })}</span>
             )}
             {!linked && (
-              <span className="inline-flex items-center rounded border border-neutral-300 bg-neutral-100 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-neutral-500">
-                {t('admin.inventoryHealth.notLinkedBadge', { defaultValue: 'not linked in ERP' })}
-              </span>
+              <span className={`${CARD_CHIP} ${CARD_CHIP_MUTED}`}>{t('admin.inventoryHealth.notLinkedBadge', { defaultValue: 'Not linked in ERP' })}</span>
             )}
             {style.paused && (
-              <span className="inline-flex items-center gap-1 rounded border border-neutral-300 bg-neutral-100 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-neutral-600">
-                <Pause size={10} />
-                {t('admin.inventoryHealth.pausedBadge', { defaultValue: 'paused' })}
-              </span>
+              <span className={`${CARD_CHIP} ${CARD_CHIP_MUTED}`}>{t('admin.inventoryHealth.pausedBadge', { defaultValue: 'Paused' })}</span>
             )}
             {(pipelineTotal > 0 || style.inPlanning) && (() => {
               const label =
                 pipelineTotal > 0
                   ? t('admin.inventoryHealth.inProduction', { defaultValue: '{{n}} in production', n: fmtN(pipelineTotal) })
                   : t('admin.inventoryHealth.inPlanning', { defaultValue: 'Added to pipeline' });
-              const cls =
-                'inline-flex items-center gap-1 rounded-full border border-violet-200 bg-violet-50 px-1.5 py-0.5 text-[10px] font-semibold text-violet-700';
-              if (!onOpenPipeline) {
-                return (
-                  <span className={cls}>
-                    <Factory size={10} />
-                    {label}
-                  </span>
-                );
-              }
+              const cls = `${CARD_CHIP} ${
+                pipelineTotal > 0 ? 'border-emerald-200 bg-emerald-50 text-emerald-700' : 'border-violet-200 bg-violet-50 text-violet-700'
+              }`;
+              if (!onOpenPipeline) return <span className={cls}>{label}</span>;
               return (
                 <button
                   type="button"
                   onClick={() => onOpenPipeline(pipelineTotal > 0 ? 'in_production' : 'planning')}
                   title={t('admin.inventoryHealth.openPipeline', { defaultValue: 'Open in production pipeline' })}
-                  className={`${cls} hover:bg-violet-100`}
+                  className={`${cls} hover:brightness-95`}
                 >
-                  <Factory size={10} />
-                  {label}
-                  <ArrowUpRight size={10} />
+                  {label} ↗
                 </button>
               );
             })()}
+            {style.fabric?.check && <FabricPill state={style.fabric.check.state} />}
+            <ChannelChips links={style.marketplaceLinks} />
           </div>
-          {(style.marketplaceLinks.length > 0 || style.returns?.returnRate != null || style.fabric?.check) && (
-            <div className="mt-0.5 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-              <ChannelChips links={style.marketplaceLinks} />
-              {style.returns?.returnRate != null && (
-                <StatChip
-                  tone={TONE_CHIP[returnTone(style.returns.returnRate)]}
-                  label={t('admin.inventoryHealth.returnsStat', {
-                    defaultValue: 'Returns {{pct}}%',
-                    pct: style.returns.returnRate,
-                  })}
-                  tail={t('admin.inventoryHealth.returnsOf', {
-                    defaultValue: '{{returned}} of {{delivered}}',
-                    returned: style.returns.returned,
-                    delivered: style.returns.delivered,
-                  })}
-                />
-              )}
-              {style.fabric?.check && <FabricPill state={style.fabric.check.state} />}
-            </div>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          {canCreateErp && !linked && !style.superseded && (
+            <button type="button" onClick={onCreateErp} className={`${CARD_BTN} border-neutral-300 text-neutral-900`}>
+              {t('admin.inventoryHealth.createErp.button', { defaultValue: 'Create in ERP' })}
+            </button>
           )}
-          <SalesLine style={style} channel={channel} channelLabel={channelLabel} onOpen={onOpenDetails} t={t} />
-          {style.latestRemark && (
-            <div className="mt-1 flex min-w-0 max-w-full items-center gap-1.5 text-xs text-neutral-600">
-              <MessageSquare size={12} className="shrink-0 text-neutral-400" />
-              <span className="truncate">{style.latestRemark.body}</span>
-              <span className="shrink-0 text-neutral-400">
-                · {style.latestRemark.author} · {relativeTime(style.latestRemark.createdAt)}
-              </span>
-            </div>
+          {canPause && (listed || (style.paused && !style.superseded)) && (
+            <button
+              type="button"
+              onClick={() => onRequestPause(style.styleKey, !style.paused)}
+              className={`${CARD_BTN} ${style.paused ? 'border-emerald-300 text-emerald-700' : 'border-neutral-300 text-neutral-900'}`}
+            >
+              {style.paused
+                ? t('admin.inventoryHealth.resume', { defaultValue: 'Resume tracking' })
+                : t('admin.inventoryHealth.pause', { defaultValue: 'Pause tracking' })}
+            </button>
+          )}
+          {canDisable && listed && (
+            <button
+              type="button"
+              onClick={() => onRequestDiscontinue(style.styleKey, !style.discontinued)}
+              className={`${CARD_BTN} ${style.discontinued ? 'border-neutral-300 text-neutral-900' : 'border-red-300 text-red-600'}`}
+            >
+              {style.discontinued
+                ? t('admin.inventoryHealth.enable', { defaultValue: 'Enable' })
+                : t('admin.inventoryHealth.disable', { defaultValue: 'Disable' })}
+            </button>
           )}
         </div>
-        {canCreateErp && !linked && !style.superseded && (
-          <button
-            type="button"
-            onClick={onCreateErp}
-            className="inline-flex shrink-0 items-center gap-1 rounded-md border border-neutral-300 px-2.5 py-1.5 text-xs font-semibold text-neutral-700 transition hover:bg-neutral-50"
-          >
-            <Plus size={13} />
-            {t('admin.inventoryHealth.createErp.button', { defaultValue: 'Create in ERP' })}
-          </button>
-        )}
-        {canPause && (listed || (style.paused && !style.superseded)) && (
-          <button
-            type="button"
-            onClick={() => onRequestPause(style.styleKey, !style.paused)}
-            className={`inline-flex shrink-0 items-center gap-1 rounded-md border px-2.5 py-1.5 text-xs font-semibold transition ${
-              style.paused
-                ? 'border-emerald-200 text-emerald-700 hover:bg-emerald-50'
-                : 'border-neutral-300 text-neutral-700 hover:bg-neutral-50'
-            }`}
-          >
-            {style.paused ? (
-              <>
-                <Play size={13} />
-                {t('admin.inventoryHealth.resume', { defaultValue: 'Resume tracking' })}
-              </>
-            ) : (
-              <>
-                <Pause size={13} />
-                {t('admin.inventoryHealth.pause', { defaultValue: 'Pause tracking' })}
-              </>
-            )}
-          </button>
-        )}
-        {canDisable && listed && (
-          <button
-            type="button"
-            onClick={() => onRequestDiscontinue(style.styleKey, !style.discontinued)}
-            className={`inline-flex shrink-0 items-center gap-1 rounded-md border px-2.5 py-1.5 text-xs font-semibold transition ${
-              style.discontinued
-                ? 'border-neutral-200 text-neutral-600 hover:bg-neutral-50'
-                : 'border-red-200 text-red-600 hover:bg-red-50'
-            }`}
-          >
-            {style.discontinued ? (
-              <>
-                <RotateCcw size={13} />
-                {t('admin.inventoryHealth.enable', { defaultValue: 'Enable' })}
-              </>
-            ) : (
-              <>
-                <Ban size={13} />
-                {t('admin.inventoryHealth.disable', { defaultValue: 'Disable' })}
-              </>
-            )}
-          </button>
-        )}
       </div>
+      <SalesLine style={style} channel={channel} channelLabel={channelLabel} days={days} onOpen={onOpenDetails} t={t} />
 
       {/* Size rows — always visible; columns align to the single top header. */}
       <div>
@@ -1572,50 +1394,81 @@ function TrendArrow({ now, before, t }: { now: number; before: number; t: Return
   );
 }
 
-/** The chosen channel's units, trend, revenue and bestseller place; under All, every channel that sold, best first. */
+/** D2 sales row: the chosen channel's units, trend, revenue and rank; under All, a chip per channel that sold, best first. */
 function SalesLine({
   style,
   channel,
   channelLabel,
+  days,
   onOpen,
   t,
 }: {
   style: InventoryStyle;
   channel: SalesChannel;
   channelLabel: (c: string) => string;
+  days: number;
   onOpen: (channel?: SalesChannel) => void;
   t: ReturnType<typeof useTranslation>['t'];
 }): ReactNode {
   const s: ChannelSales = style.sales ?? { units: 0, revenue: 0, prevUnits: 0 };
+  const ranks = style.bestsellerRanks ?? {};
   const others =
     channel === 'all'
       ? Object.entries(style.channels ?? {})
           .filter(([, c]) => c.units > 0)
           .sort((a, b) => b[1].units - a[1].units)
       : [];
+  const label = channel === 'all' ? t('admin.inventoryHealth.allChannels', { defaultValue: 'All channels' }) : channelLabel(channel);
   return (
-    <div className="mt-1 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-xs text-neutral-600">
-      <button type="button" onClick={() => onOpen(channel)} className="inline-flex items-center gap-1 font-semibold text-neutral-800 hover:text-[var(--color-primary)]">
-        {t('admin.inventoryHealth.unitsN', { defaultValue: '{{n}} sold', n: fmtN(s.units) })}
-        <TrendArrow now={s.units} before={s.prevUnits} t={t} />
-      </button>
-      {s.revenue > 0 && <span className="tabular-nums">{fmtMoney(s.revenue)}</span>}
-      {style.bestsellerRank != null && (
-        <span className="rounded-full bg-amber-50 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800">
-          {t('admin.inventoryHealth.bestsellerRank', { defaultValue: 'Bestseller #{{n}}', n: style.bestsellerRank })}
+    <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5 pb-3 pl-[76px] pr-4">
+      <button
+        type="button"
+        onClick={() => onOpen(channel)}
+        aria-label={t('admin.inventoryHealth.salesFor', { defaultValue: '{{channel}} sales for {{style}}', channel: label, style: style.displayKey })}
+        className={`${SALES_CHIP} border-neutral-200`}
+      >
+        <span className="text-neutral-500">
+          {label} · {days}d
         </span>
-      )}
+        <span className={`font-bold tabular-nums ${s.units ? 'text-neutral-900' : 'text-neutral-500'}`}>{fmtN(s.units)}</span>
+        <TrendArrow now={s.units} before={s.prevUnits} t={t} />
+        <span className="tabular-nums text-neutral-500">· {fmtMoney(s.revenue)}</span>
+        {channel !== 'all' && style.bestsellerRank != null && (
+          <span className={RANK_CHIP}>
+            {t('admin.inventoryHealth.bestsellerRank', { defaultValue: '#{{n}} bestseller', n: style.bestsellerRank })}
+          </span>
+        )}
+      </button>
       {others.map(([c, v]) => (
         <button
           key={c}
           type="button"
           onClick={() => onOpen(c as SalesChannel)}
-          className="tabular-nums text-neutral-500 hover:text-[var(--color-primary)]"
+          aria-label={t('admin.inventoryHealth.salesFor', { defaultValue: '{{channel}} sales for {{style}}', channel: channelLabel(c), style: style.displayKey })}
+          className={`${SALES_CHIP} border-transparent bg-slate-50`}
         >
-          {channelLabel(c)} {fmtN(v.units)}
+          <span className="text-neutral-500">{channelLabel(c)}</span>
+          <span className="font-bold tabular-nums text-neutral-900">{fmtN(v.units)}</span>
+          {ranks[c] != null && <span className={RANK_CHIP}>#{ranks[c]}</span>}
         </button>
       ))}
     </div>
+  );
+}
+
+const CARD_CHIP = 'inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-xs font-semibold';
+const CARD_CHIP_MUTED = 'border-neutral-300 bg-neutral-100 text-neutral-600';
+const CARD_BTN = 'inline-flex min-h-[34px] items-center rounded-[10px] border bg-white px-3 text-[13px] font-semibold transition hover:bg-neutral-50';
+const SALES_CHIP = 'inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border px-2.5 text-[13px] transition hover:bg-indigo-50';
+const RANK_CHIP = 'rounded bg-amber-100 px-1.5 py-px text-[11px] font-bold text-amber-800';
+
+/** A filter-bar dropdown with its name in grey before it. */
+function RailField({ label, children }: { label: string; children: ReactNode }): ReactNode {
+  return (
+    <label className="flex items-center gap-1 pl-3 text-[13px] font-medium text-[var(--color-muted-foreground)]">
+      {label}
+      {children}
+    </label>
   );
 }
 

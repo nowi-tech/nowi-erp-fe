@@ -141,6 +141,8 @@ export interface InventoryStyle {
   sales?: ChannelSales;
   /** Place on the chosen channel's bestseller list; null = not on it. */
   bestsellerRank?: number | null;
+  /** Place on each channel's bestseller list. */
+  bestsellerRanks?: Record<string, number>;
 }
 
 export interface InventoryKpis {

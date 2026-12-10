@@ -43,7 +43,7 @@ export function StyleDetailPanel({
   channel: SalesChannel;
   onChannelChange: (c: SalesChannel) => void;
   onClose: () => void;
-  onRemarkAdded: (styleKey: string, remark: StyleRemark) => void;
+  onRemarkAdded?: (styleKey: string, remark: StyleRemark) => void;
   onOpenStylePage: (erpId: number) => void;
   /** Opens another colour of the same design in this panel. */
   onOpenFamily: (member: { id: number; styleId: string | null }) => void;
@@ -94,7 +94,7 @@ export function StyleDetailPanel({
       const r = await addStyleRemark(style.styleKey, draft.trim());
       setDraft('');
       setDetails((d) => (d ? { ...d, remarks: [r, ...d.remarks] } : d));
-      onRemarkAdded(style.styleKey, r);
+      onRemarkAdded?.(style.styleKey, r);
     } catch (e) {
       toast.show(apiErrorMessage(e) ?? t('admin.inventoryHealth.panel.remarkFailed', { defaultValue: 'Could not save the remark.' }), 'error');
     } finally {
