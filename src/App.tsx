@@ -141,12 +141,13 @@ const OFFICE_HOME_ROLES: UserRole[] = [
  */
 function HomeRoute() {
   const { user } = useAuth();
-  // Everyone who can open Sales & Stock starts there; the Sampling dashboard moved to /sampling.
+  const { search } = useLocation();
+  // Everyone who can open Sales & Stock starts there; the Sampling dashboard lives at /sampling.
   if (hasAnyRole(user, PRODUCTION_READ_ROLES)) {
     return <Navigate to="/admin/analytics/inventory-health" replace />;
   }
   if (hasAnyRole(user, OFFICE_HOME_ROLES)) {
-    return <Home />;
+    return <Navigate to={`/sampling${search}`} replace />;
   }
   // Submit-only role has no dashboard — drop it straight onto the intake form.
   if (hasRole(user, 'design_submitter')) {

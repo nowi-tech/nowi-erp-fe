@@ -607,7 +607,7 @@ export default function StylesInFlightTable({
   // dashboard default.
   const openStyle = (row: DashboardStyleRow) => {
     const q = debouncedSearch.trim();
-    const from = `/?tab=${tab}${q ? `&q=${encodeURIComponent(q)}` : ''}`;
+    const from = `/sampling?tab=${tab}${q ? `&q=${encodeURIComponent(q)}` : ''}`;
     navigate(`/styles/${row.styleId ?? row.id}`, { state: { from } });
   };
 

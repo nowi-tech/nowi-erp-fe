@@ -82,7 +82,7 @@ export default function SummaryCards({ cards, embedded = false }: Props) {
     key: 'myWork',
     label: t('dashboard.cards.myWork', { defaultValue: 'My work' }),
     count: cards.myWork,
-    to: '/?tab=my_work',
+    to: '/sampling?tab=my_work',
   };
 
   const allItems: SummaryCard[] = [
@@ -91,7 +91,7 @@ export default function SummaryCards({ cards, embedded = false }: Props) {
       key: 'inSampling',
       label: t('dashboard.cards.inSampling', { defaultValue: 'Sampling' }),
       count: cards.inSampling,
-      to: '/?tab=sampling',
+      to: '/sampling?tab=sampling',
       // Split the sampling total into still-in-progress vs signed-off and
       // awaiting "Start cataloguing" (sample_approved).
       breakdown: [
@@ -119,7 +119,7 @@ export default function SummaryCards({ cards, embedded = false }: Props) {
       // which live in the Home feed. Home's cataloguing tab filters to the
       // exact same lifecycle, so this count and that tab stay in lockstep and
       // it's reachable by every office role.
-      to: '/?tab=cataloguing',
+      to: '/sampling?tab=cataloguing',
       // Split into the go-live ladder rungs (reusing the table's status
       // labels): a channel prepared ("Ready to publish") vs none yet.
       breakdown: [
@@ -141,7 +141,7 @@ export default function SummaryCards({ cards, embedded = false }: Props) {
       key: 'live',
       label: t('dashboard.cards.live', { defaultValue: 'Live' }),
       count: cards.live,
-      to: '/?tab=live',
+      to: '/sampling?tab=live',
     },
   ];
   const items = FACTORY_MODE

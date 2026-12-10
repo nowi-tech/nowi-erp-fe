@@ -736,7 +736,7 @@ export default function InventoryHealth(): ReactNode {
             className={RAIL_SELECT_CLASS}
             aria-label={t('admin.inventoryHealth.sortBy', { defaultValue: 'Sort by' })}
           >
-            <option value="default">{t('admin.inventoryHealth.sort.default', { defaultValue: 'Sort: Most urgent' })}</option>
+            <option value="default">{t('admin.inventoryHealth.sort.default', { defaultValue: 'Sort: Default' })}</option>
             {SORT_KEYS.map((k) => (
               <option key={k} value={k}>{t(`admin.inventoryHealth.sort.${k}`, { defaultValue: SORT_LABEL[k] })}</option>
             ))}
