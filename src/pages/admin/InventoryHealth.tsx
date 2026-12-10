@@ -63,7 +63,7 @@ const PRIMARY = 'var(--color-primary)';
 
 // Child (size) grid — the sub-header + every size row align to it.
 // SIZE (thumb + size) · COVER · DRR · TREND · STOCK
-const GRID = 'minmax(0,1.5fr) 0.6fr 0.8fr 0.6fr 1.05fr 0.7fr';
+const GRID = 'minmax(0,1.6fr) repeat(5,minmax(0,1fr))';
 
 /** Per-urgency: label + the meaning-colour (red/amber/neutral) for text + dot. */
 const URG: Record<Urgency, { label: string; color: string; dot: string }> = {
@@ -807,16 +807,16 @@ export default function InventoryHealth(): ReactNode {
                 // Column labels pinned on top, then the white style cards.
                 <div
                   aria-busy={loading}
-                  className={`space-y-3 bg-white p-2.5 transition-opacity ${loading ? 'pointer-events-none opacity-50' : ''}`}
+                  className={`space-y-3 bg-[#F7F9FB] p-2.5 transition-opacity ${loading ? 'pointer-events-none opacity-50' : ''}`}
                 >
                   <div
-                    className="sticky top-14 z-10 -mx-2.5 -mt-2.5 hidden gap-3 border-b border-neutral-200 bg-white px-6 pb-1.5 pt-2.5 text-[11px] font-semibold uppercase tracking-wide lg:grid"
+                    className="sticky top-14 z-10 -mx-2.5 -mt-2.5 hidden gap-6 border-b border-neutral-200 bg-white px-6 pb-1.5 pt-2.5 text-[11px] font-semibold uppercase tracking-wide lg:grid"
                     style={{ gridTemplateColumns: GRID, color: HEADER_INK }}
                   >
                     <span>{t('admin.inventoryHealth.col.size', { defaultValue: 'Size' })}</span>
                     <SortHeader label={t('admin.inventoryHealth.col.stock', { defaultValue: 'Stock' })} col="stock" sortKey={sortKey} sortDir={sortDir} onSort={onSort} align="right" />
-                    <SortHeader label={t('admin.inventoryHealth.col.cover', { defaultValue: 'Cover' })} col="cover" sortKey={sortKey} sortDir={sortDir} onSort={onSort} />
-                    <SortHeader label={t('admin.inventoryHealth.col.drr', { defaultValue: 'DRR · /d' })} col="drr" sortKey={sortKey} sortDir={sortDir} onSort={onSort} />
+                    <SortHeader label={t('admin.inventoryHealth.col.cover', { defaultValue: 'Cover' })} col="cover" sortKey={sortKey} sortDir={sortDir} onSort={onSort} align="right" />
+                    <SortHeader label={t('admin.inventoryHealth.col.drr', { defaultValue: 'DRR · /d' })} col="drr" sortKey={sortKey} sortDir={sortDir} onSort={onSort} align="right" />
                     <span className="flex justify-end">{t('admin.inventoryHealth.col.trend', { defaultValue: 'Trend · /d' })}</span>
                     <SortHeader label={t('admin.inventoryHealth.col.returns', { defaultValue: 'Returns' })} col="returns" sortKey={sortKey} sortDir={sortDir} onSort={onSort} align="right" />
                   </div>
@@ -1084,11 +1084,12 @@ function StyleGroup({
     >
       <div className="flex flex-wrap items-center gap-3 px-4 pb-2.5 pt-3.5">
         <HoverThumbnail src={imageUrl} alt={style.displayKey} size={48} radius="8px" />
-        <div className="min-w-[220px] flex-1">
+        <div className="min-w-0 flex-1 basis-[220px]">
           <button
             type="button"
             onClick={() => onOpenDetails()}
-            className="text-[17px] font-bold text-neutral-900 hover:text-[var(--color-primary)]"
+            title={style.displayKey}
+            className="block max-w-full truncate text-[17px] font-bold text-neutral-900 hover:text-[var(--color-primary)]"
           >
             {style.displayKey}
           </button>
@@ -1194,14 +1195,14 @@ function SizeRow({
   return (
     <div
       onClick={(e) => !isControl(e.target) && onOpen()}
-      className="grid cursor-pointer grid-cols-2 items-center gap-y-1 gap-x-3 border-t border-neutral-100 px-4 py-3 text-sm transition first:border-t-0 hover:bg-neutral-50/60 lg:grid-cols-[var(--ih-grid)]"
+      className="grid cursor-pointer grid-cols-2 items-center gap-y-1 gap-x-3 lg:gap-x-6 border-t border-neutral-100 px-4 py-3 text-sm transition first:border-t-0 hover:bg-neutral-50/60 lg:grid-cols-[var(--ih-grid)]"
       style={{ ['--ih-grid' as string]: GRID }}
     >
       {/* Size: urgency dot + size + SKU + aging pill */}
       <div className="col-span-2 flex min-w-0 items-center gap-2.5 lg:col-span-1">
         <span style={{ width: 8, height: 8, borderRadius: 999, background: u.dot }} className="shrink-0" />
         <span className="text-[14px] font-semibold text-neutral-800">{size.size}</span>
-        <span className="truncate font-mono text-[11px] font-medium text-neutral-600">{size.sku}</span>
+        <span title={size.sku} className="truncate font-mono text-[11px] font-medium text-neutral-600">{size.sku}</span>
         <CopyButton text={size.sku} label={t('admin.inventoryHealth.copySku', { defaultValue: 'Copy SKU' })} />
         {(size.aging === 'slow' || size.aging === 'dead') && <AgingPill aging={size.aging} />}
       </div>
@@ -1210,7 +1211,7 @@ function SizeRow({
         <span className="tabular-nums text-neutral-700">{fmtN(size.currentStock)}</span>
       </Cell>
 
-      <Cell label={t('admin.inventoryHealth.col.cover', { defaultValue: 'Cover' })}>
+      <Cell label={t('admin.inventoryHealth.col.cover', { defaultValue: 'Cover' })} align="right">
         {size.coverDays == null ? (
           <span className="font-semibold" style={{ color: MUTED }}>—</span>
         ) : (
@@ -1221,7 +1222,7 @@ function SizeRow({
       </Cell>
 
       {/* DRR — up to 2dp so a 0.03/day slow-mover never rounds to a misleading "0". */}
-      <Cell label={t('admin.inventoryHealth.col.drr', { defaultValue: 'DRR' })}>
+      <Cell label={t('admin.inventoryHealth.col.drr', { defaultValue: 'DRR' })} align="right">
         <span className="tabular-nums" style={{ color: low ? MUTED : INK }}>
           {low ? '~' : ''}
           {size.drr.toLocaleString('en-IN', { maximumFractionDigits: 2 })}
@@ -1298,9 +1299,17 @@ function Cell({
 }): ReactNode {
   const right = align === 'right';
   return (
-    <div className={`flex items-center justify-between ${right ? 'lg:justify-end' : 'lg:block lg:justify-start'}`}>
+    // min-w-0 + clip: a long value is cut inside its column, never widens the row.
+    <div
+      // Hovering a cut-off value shows all of it.
+      onMouseEnter={(e) => {
+        const el = e.currentTarget;
+        el.title = el.scrollWidth > el.clientWidth ? el.innerText : '';
+      }}
+      className={`flex min-w-0 items-center justify-between overflow-hidden ${right ? 'lg:justify-end' : 'lg:block lg:justify-start'}`}
+    >
       <span className="text-[10px] font-bold uppercase tracking-wider text-neutral-400 lg:hidden">{label}</span>
-      <span className="flex items-center">{children}</span>
+      <span className="flex min-w-0 items-center whitespace-nowrap">{children}</span>
     </div>
   );
 }
