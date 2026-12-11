@@ -7,7 +7,6 @@ import {
   Pencil,
   Plus,
   Upload,
-  CheckCircle2,
   ExternalLink,
   PackageCheck,
   PackageX,
@@ -251,8 +250,6 @@ function WorkspaceSkeleton() {
  *    specifications (+ "Sample approved by …" footer) + Bill of materials;
  *    right = Pattern / CAD + Activity log.
  *
- * China Import keeps its single-approval shell inside the same chrome.
- *
  * `:styleId` URL param accepts either the numeric DB id or the Style #.
  */
 export default function StyleWorkspace() {
@@ -388,10 +385,7 @@ export default function StyleWorkspace() {
     );
   }
 
-  // China Import is a simple single-approval flow — no sampling stage,
-  // no Approval #2, no inspections. Sampling-only UI is hidden for it.
-  const isChinaImport = style.source === 'china_import';
-  // Bought in skips sampling, like China Import.
+  // Bought in skips sampling.
   const isThirdParty = style.source === 'third_party_manufactured';
   // Whether this style passes through the sampling phase at all. Mirrors the BE
   // `skipSampling` predicate (styles-actions.service): finished-goods sources,
@@ -399,7 +393,6 @@ export default function StyleWorkspace() {
   // require Approval #1 but then land straight at sample_approved — no
   // in_sampling stage, so no stepper band and no Approval #2.
   const skipsSampling =
-    isChinaImport ||
     isThirdParty ||
     style.familyCode != null ||
     style.basedOnStyleId != null ||
@@ -415,13 +408,11 @@ export default function StyleWorkspace() {
     roles.some((r) => APPROVER_ROLES.includes(r));
 
   // Add-Colour: only once the family has an approved sample to inherit
-  // (POST_SAMPLING) and only for colour-WRITE roles. Excluded for China Import
-  // (no NOWI colour family to extend); 3rd-party IS allowed — its colour child
+  // (POST_SAMPLING) and only for colour-WRITE roles. 3rd-party IS allowed — its colour child
   // carries the partner's own verbatim code (entered in the modal). A colour
   // add is a SUBMISSION — the spawned draft re-enters the Inbox for Approval #1.
   const canAddColour =
     POST_SAMPLING.has(style.lifecycle) &&
-    !isChinaImport &&
     roles.some((r) => COLOUR_WRITE.includes(r));
 
   // Whether the user may edit this style's fields at all — mirrors the BE
@@ -471,7 +462,7 @@ export default function StyleWorkspace() {
   // never sees a control that 403s. EasyEcom (the cataloguing gate) + take-
   // offline stay open to all writers; only the lifecycle advances are gated.
   const canApproveGoToMarket =
-    roles.some((r) => APPROVER_ROLES.includes(r)) && !isChinaImport;
+    roles.some((r) => APPROVER_ROLES.includes(r));
   // sample_approved → cataloguing (status=pending)
   const canStartCataloguing =
     !FACTORY_MODE && canApproveGoToMarket && style.lifecycle === 'sample_approved';
@@ -512,9 +503,8 @@ export default function StyleWorkspace() {
 
   // Layout selector. The sampling layout (stepper band + 7/5 grid) covers
   // draft / in_sampling; the production layout (colour strip + 2-up grid)
-  // covers sample_approved and beyond. China Import / 3rd-party never sample
-  // — they ride the sampling shell (no band) with their approval-record card,
-  // including while still draft.
+  // covers sample_approved and beyond. 3rd-party never samples
+  // — it rides the sampling shell (no band), including while still draft.
   const isProductionLayout = POST_SAMPLING.has(style.lifecycle);
   const showSamplingBand = !skipsSampling && !isProductionLayout;
 
@@ -669,7 +659,6 @@ export default function StyleWorkspace() {
           {/* Sampling layout carries the sample-fabric requirement; the
               production layout drops it (mock has neither sampling row). */}
           {!isProductionLayout &&
-            !isChinaImport &&
             style.sampleFabricRequired != null && (
               <SpecRow
                 label="Sample fabric required"
@@ -835,10 +824,8 @@ export default function StyleWorkspace() {
             <h1 className="font-mono text-3xl font-semibold text-[var(--color-primary)] tracking-tight m-0">
               {formatStyleRef(style, t('admin.styles.draft'))}
             </h1>
-            {/* For China Import styles the source IS the story — surface it.
-                For sampling styles the NOWI prefix already implies source,
-                so the source chip is redundant and we omit it. */}
-            {(isChinaImport || isThirdPartyKind(kind)) && (
+            {/* A 3rd-party style names its source; the NOWI prefix already implies sampling. */}
+            {isThirdPartyKind(kind) && (
               <Badge variant="stitch">{sourceText}</Badge>
             )}
             <Badge variant={isProductionLayout ? 'ready' : 'secondary'}>
@@ -847,7 +834,7 @@ export default function StyleWorkspace() {
             {/* Stage pill — the finer workflow step within the lifecycle.
                 Hidden when it would just repeat the lifecycle label (the `live`
                 stage pill is "Live") so the header never shows the same twice. */}
-            {!isChinaImport && stagePill && stagePill !== lifecycleLabel && (
+            {stagePill && stagePill !== lifecycleLabel && (
               <Badge variant="outline">{stagePill}</Badge>
             )}
           </div>
@@ -1055,11 +1042,6 @@ export default function StyleWorkspace() {
           canAddColour={canAddColour}
           onAddColour={() => setColourModalOpen(true)}
         />
-      )}
-
-      {/* China Import: simple "Approved by X on DATE" record card. */}
-      {isChinaImport && style.approvedAt && (
-        <ChinaImportApprovalCard style={style} cardClasses={cardClasses} />
       )}
 
       {/* ── Main area — two columns ──
@@ -2011,85 +1993,6 @@ function ColourFamilyCard({
               defaultValue: 'Add colour',
             })}
           </button>
-        )}
-      </div>
-    </section>
-  );
-}
-
-/**
- * China Import approval card. Gurukul flow has no sampling phase —
- * just a single intake approval that mints the NW- number
- * and takes the style to terminal lifecycle.
- */
-function ChinaImportApprovalCard({
-  style,
-  cardClasses,
-}: {
-  style: Style;
-  cardClasses: string;
-}) {
-  const { t } = useTranslation();
-  const approvedAt = style.approvedAt ? new Date(style.approvedAt) : null;
-  return (
-    <section className={cardClasses}>
-      <CardHeader
-        title={t('admin.styles.workspace.chinaImportApproval.title', {
-          defaultValue: 'Approval',
-        })}
-        right={
-          <Badge variant="success" className="text-[10px]">
-            <CheckCircle2 size={11} className="mr-1" />
-            {t('admin.styles.workspace.chinaImportApproval.approved', {
-              defaultValue: 'Approved',
-            })}
-          </Badge>
-        }
-      />
-      <div className="p-5">
-        <dl className="grid grid-cols-1 sm:grid-cols-3 gap-x-4 gap-y-2 text-sm">
-          <div className="min-w-0">
-            <dt className="text-xs text-[var(--color-muted-foreground)] mb-0.5">
-              {t('admin.styles.workspace.chinaImportApproval.approvedBy', {
-                defaultValue: 'Approved by',
-              })}
-            </dt>
-            <dd className="text-sm text-[var(--color-foreground)] break-words">
-              {style.approver?.name ?? '—'}
-            </dd>
-          </div>
-          <div className="min-w-0">
-            <dt className="text-xs text-[var(--color-muted-foreground)] mb-0.5">
-              {t('admin.styles.workspace.chinaImportApproval.approvedOn', {
-                defaultValue: 'Approved on',
-              })}
-            </dt>
-            <dd className="text-sm text-[var(--color-foreground)] break-words">
-              {approvedAt ? approvedAt.toLocaleString() : '—'}
-            </dd>
-          </div>
-          <div className="min-w-0">
-            <dt className="text-xs text-[var(--color-muted-foreground)] mb-0.5">
-              {t('admin.styles.workspace.chinaImportApproval.styleNumber', {
-                defaultValue: 'Style # minted',
-              })}
-            </dt>
-            <dd className="text-sm text-[var(--color-foreground)] break-words">
-              <span className="font-mono">{style.styleId ?? '—'}</span>
-            </dd>
-          </div>
-        </dl>
-        {style.remark && (
-          <div className="mt-3 pt-3 border-t border-[var(--color-border)]">
-            <div className="text-[10px] uppercase tracking-[0.06em] text-[var(--color-muted-foreground)] mb-1">
-              {t('admin.styles.workspace.chinaImportApproval.remark', {
-                defaultValue: 'Remark',
-              })}
-            </div>
-            <p className="text-sm italic whitespace-pre-wrap text-[var(--color-foreground-2)]">
-              {style.remark}
-            </p>
-          </div>
         )}
       </div>
     </section>

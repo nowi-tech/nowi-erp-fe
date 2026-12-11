@@ -351,7 +351,6 @@
       "finishing": "Finishing",
       "productDev": "Product development",
       "styles": "Sampling Old",
-      "chinaImport": "China Import",
       "fabricLibrary": "Fabric library",
       "fabricOrders": "Fabric orders",
       "sections": {
@@ -542,7 +541,6 @@
       "title": "Sampling Old",
       "subtitle": "Every design in flight — submitted, in sampling, on hold, or sent to production.",
       "newDesign": "New design submission",
-      "newChinaImport": "New China Import intake",
       "attention": {
         "awaitingApproval2": "{{n}} awaiting Approval #2",
         "readyForQc": "{{n}} ready for QC",
@@ -606,7 +604,6 @@
       "draft": "Draft",
       "source": {
         "sampling": "Sampling",
-        "china_import": "China Import",
         "legacy_floor_intake": "Floor",
         "third_party": "Bought in (3rd party)",
         "third_party_manufactured": "Bought in (3rd party)",
@@ -632,7 +629,6 @@
       "intake": {
         "title": "New intake",
         "sourceToggle": "Source",
-        "sourceHelp": "Switching to China Import shows a simplified intake form — no sampling workflow.",
         "articleDetails": "Article details",
         "workingName": "Working name",
         "workingNamePh": "e.g. High-waist pleated trouser",
@@ -686,11 +682,8 @@
         "fabricUom": "Unit of measure",
         "fabricGsm": "GSM",
         "fabricNotes": "Notes",
-        "remark": "Remark",
-        "remarkPh": "Notes for the China-Import reviewer",
         "reviewerRoleW": "Women's pattern master · Approval #1",
         "reviewerRoleM": "Men's pattern master · Approval #1",
-        "reviewerRoleChina": "China-Import reviewer · Approval #1",
         "checkFabric": "Fabric",
         "checkPrice": "Price",
         "checkCad": "CAD",
@@ -722,7 +715,6 @@
           "madeByNone": "None",
           "brandPick": "Choose a brand…",
           "needsBrandAndFields": "Choose a brand and complete the required fields to submit.",
-          "needsFactoryAndFields": "Choose who made it and complete the required fields to submit.",
           "colourPickLabel": "Parent style",
           "basedOnPickLabel": "Source style",
           "relivePickLabel": "Old style #",
@@ -963,12 +955,6 @@
       "park": {
         "approvedWarning": "This style is past sampling — holding pulls it out of the pipeline. Only admins and cataloguers can do this."
       }
-    },
-    "chinaImport": {
-      "title": "China Import",
-      "subtitle": "Imported styles (NW- prefixed) — a simple, separate flow.",
-      "new": "New China Import",
-      "search": "Search style #, name…"
     },
     "fabricChallan": {
       "title": "Receive fabric",

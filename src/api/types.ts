@@ -216,7 +216,6 @@ export interface CollectionLite {
 
 export type StyleSource =
   | 'sampling'
-  | 'china_import'
   | 'legacy_floor_intake'
   // RETIRED — merged into `third_party_manufactured`; no row carries it.
   | 'third_party'

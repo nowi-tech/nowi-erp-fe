@@ -31,8 +31,7 @@ export type ArticleCategory =
   | 'mens_bottom_wear'
   | 'womens_top_wear'
   | 'mens_top_wear'
-  | 'mens_suit'
-  | 'china_import';
+  | 'mens_suit';
 
 export type SamplingStatus =
   | 'in_progress_pattern_dev'
@@ -64,7 +63,6 @@ export type StyleTab =
   | 'parked'
   | 'sample_approved'
   | 'all'
-  | 'china_import'
   | 'in_pd'
   | 'cataloguing'
   | 'live';

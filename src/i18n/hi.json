@@ -330,7 +330,6 @@
       "floor": "Floor",
       "stitching": "Stitching",
       "finishing": "Finishing",
-      "chinaImport": "China Import",
       "sections": {
         "production": "उत्पादन",
         "productDevelopment": "उत्पाद विकास",
@@ -340,12 +339,6 @@
       "styles": "सैंपलिंग",
       "fabricLibrary": "फ़ैब्रिक लाइब्रेरी",
       "fabricOrders": "फ़ैब्रिक ऑर्डर"
-    },
-    "chinaImport": {
-      "title": "China Import",
-      "subtitle": "आयातित स्टाइल (NW- उपसर्ग) — एक सरल, अलग प्रवाह।",
-      "new": "नया China Import",
-      "search": "स्टाइल #, नाम खोजें…"
     },
     "fabricLibrary": {
       "title": "फैब्रिक लाइब्रेरी",

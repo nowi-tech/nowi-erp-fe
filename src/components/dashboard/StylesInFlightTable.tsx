@@ -844,10 +844,9 @@ export default function StylesInFlightTable({
   };
 
   // Sample sign-off (Approval #2) — approver-only, opens the shared verdict
-  // dialog (same as the workspace). Only in_sampling, non-china-import rows.
+  // dialog (same as the workspace). Only in_sampling rows.
   const canSampleApprove = (row: DashboardStyleRow) =>
     row.lifecycle === 'in_sampling' &&
-    row.source !== 'china_import' &&
     hasAnyRole(user, APPROVER_ROLES);
 
   const confirmSampleApprove = (body: SampleApproveStyleBody) => {
@@ -883,7 +882,6 @@ export default function StylesInFlightTable({
   const canStartCataloguing = (row: DashboardStyleRow) =>
     !FACTORY_MODE &&
     row.lifecycle === 'sample_approved' &&
-    row.source !== 'china_import' &&
     hasAnyRole(user, CATALOGUER_WRITE_ROLES);
 
   // Drafts only exist from before styles were minted on submit; the endpoint is admin-only.

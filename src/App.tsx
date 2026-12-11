@@ -86,9 +86,6 @@ function HiddenPageGuard({ children }: { children: ReactNode }) {
     </div>
   );
 }
-const ChinaImportRegistry = lazy(
-  () => import('./pages/china-import/ChinaImportRegistry'),
-);
 const NewIntake = lazy(() => import('./pages/styles/NewIntake'));
 const StyleWorkspace = lazy(() => import('./pages/styles/StyleWorkspace'));
 const FabricLibrary = lazy(() => import('./pages/fabric-library/FabricLibrary'));
@@ -661,35 +658,6 @@ function App() {
                 element={
                   <S>
                     <StyleWorkspace />
-                  </S>
-                }
-              />
-            </Route>
-
-            {/* China Import — its own first-class destination, a simple
-                flat registry for NW- prefixed imported styles. */}
-            <Route
-              path="/china-import"
-              element={
-                <ProtectedRoute
-                  allowedRoles={[
-                    'admin',
-                    'sampling_editor',
-                    'sampling_lead',
-                    'production_lead',
-                  ]}
-                >
-                  <S>
-                    <AdminShell />
-                  </S>
-                </ProtectedRoute>
-              }
-            >
-              <Route
-                index
-                element={
-                  <S>
-                    <ChinaImportRegistry />
                   </S>
                 }
               />

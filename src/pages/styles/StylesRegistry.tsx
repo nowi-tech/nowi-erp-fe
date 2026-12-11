@@ -94,8 +94,6 @@ function tabFromParam(value: string | null): StyleTab {
  *
  * The header summary (attention chips + KPI strip) moved to the Home page.
  * Body: tabs + filter bar + parent/variant grouped table + Submit design.
- *
- * Sampling-only — China Import has its own dedicated page (`/china-import`).
  */
 // "women" → "Women". Mirrors the lower-cased-gender capitalize approach
 // the legacy table used for its gender label.
@@ -374,13 +372,11 @@ export default function StylesRegistry() {
       // matching the dashboard + the BE guards.
       const canSampleApprove =
         row.lifecycle === 'in_sampling' &&
-        row.source !== 'china_import' &&
         hasAnyRole(user, APPROVER_ROLES);
       // Cataloguing-phase write (not an approval) — cataloguer owns pulling a
       // signed-off sample into cataloguing; matches the BE @Roles + dashboard.
       const canStartCataloguing =
         row.lifecycle === 'sample_approved' &&
-        row.source !== 'china_import' &&
         hasAnyRole(user, CATALOGUER_WRITE_ROLES);
 
       if (

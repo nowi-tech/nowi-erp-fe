@@ -10,7 +10,6 @@ import { useTranslation } from 'react-i18next';
 import { ImageOff } from 'lucide-react';
 
 import { Input } from '@/components/ui/input';
-import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
 import { Select } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -84,7 +83,7 @@ export type SubmissionForkMode =
  * Shared intake / edit form for the Product Development module.
  *
  * Used by both the `/styles/new` page (create flow) and the edit
- * modal opened from the Style workspace / China Import registry. The
+ * modal opened from the Style workspace. The
  * markup is the same in both places so users see one form, not two
  * variants of the same fields.
  *
@@ -118,8 +117,7 @@ type ForkTarget =
   | null;
 
 export interface StyleIntakeFormProps {
-  /** `sampling` or `china_import`. The page toggles this; the modal
-   *  pins it to the style's existing source. */
+  /** `sampling` on the page; the modal pins it to the style's existing source. */
   source: StyleSource;
   /** When provided, the form opens in EDIT mode (PATCH on submit,
    *  prefilled from the style). When null/undefined, CREATE mode. */
@@ -167,7 +165,6 @@ type FormState = {
   referenceLink: string;
   referenceImages: string[];
   referenceImageUrl: string | null;
-  remark: string;
 };
 
 function defaultCategoryCode(gender: Gender): FineCategoryCode {
@@ -240,7 +237,6 @@ function buildInitialForm(style: Style | null | undefined): FormState {
       referenceLink: '',
       referenceImages: [],
       referenceImageUrl: null,
-      remark: '',
     };
   }
   // Style fields don't expose categoryId on the FE type today but it's
@@ -264,7 +260,6 @@ function buildInitialForm(style: Style | null | undefined): FormState {
     referenceLink: style.referenceLink ?? '',
     referenceImages: style.referenceImages ?? [],
     referenceImageUrl: style.referenceImageUrl ?? null,
-    remark: style.remark ?? '',
   };
 }
 
@@ -511,11 +506,9 @@ const StyleIntakeForm = forwardRef<StyleIntakeFormHandle, StyleIntakeFormProps>(
     handleRef,
   ) {
     const { t } = useTranslation();
-    const isChinaImport = source === 'china_import';
     const isEdit = !!style;
-    // The A/B/C submission fork only applies to a NEW sampling intake.
-    // China-import has its own simplified path; edit never re-forks.
-    const showFork = !isEdit && !isChinaImport;
+    // The submission fork only applies to a new intake; edit never re-forks.
+    const showFork = !isEdit;
 
     const [form, setForm] = useState<FormState>(() => buildInitialForm(style));
     // Submission fork (create + sampling only). Defaults to the net-new path.
@@ -831,10 +824,6 @@ const StyleIntakeForm = forwardRef<StyleIntakeFormHandle, StyleIntakeFormProps>(
       // Source only travels on create. PATCH already knows it.
       if (!isEdit) base.source = source;
 
-      if (isChinaImport) {
-        return { ...base, remark: form.remark.trim() || null };
-      }
-
       const samplingBody: Record<string, unknown> = {
         ...base,
         fabricId: form.fabricId,
@@ -1082,14 +1071,14 @@ const StyleIntakeForm = forwardRef<StyleIntakeFormHandle, StyleIntakeFormProps>(
         )}
 
         {/* 3-column "swapped" layout (Stitch redesign): Inspiration | Article
-            (auto-filled) | Fabric rail. Collapses to 2 columns for china-import
-            (no fabric/CAD) and stacks to 1 on small screens. A resolved relive
+            (auto-filled) | Fabric rail. Collapses to 2 columns on the paths that
+            skip sampling (no fabric/CAD) and stacks to 1 on small screens. A resolved relive
             has NOTHING to fill in — the fork card above is the whole form. */}
         <div
           className={cn(
             'grid grid-cols-1 gap-4',
             reliveSource && 'hidden',
-            isChinaImport || skipsSampling
+            skipsSampling
               ? 'lg:grid-cols-2'
               : 'lg:grid-cols-3',
           )}
@@ -1156,16 +1145,6 @@ const StyleIntakeForm = forwardRef<StyleIntakeFormHandle, StyleIntakeFormProps>(
                   onExtractStatus={setLinkStatus}
                 />
               </div>
-              {isChinaImport && (
-                <div>
-                  <Label>{t('admin.styles.intake.remark')}</Label>
-                  <Textarea
-                    value={form.remark}
-                    onChange={(e) => set('remark', e.target.value)}
-                    placeholder={t('admin.styles.intake.remarkPh')}
-                  />
-                </div>
-              )}
             </div>
           </IntakeCard>
 
@@ -1307,7 +1286,7 @@ const StyleIntakeForm = forwardRef<StyleIntakeFormHandle, StyleIntakeFormProps>(
 
           {/* Fabric — right rail. Sampling-source only, and only on the path
               that actually samples. */}
-          {!isChinaImport && !skipsSampling && (
+          {!skipsSampling && (
             <IntakeCard title={t('admin.styles.intake.fabric')}>
               <div className="space-y-4">
                 <div>
