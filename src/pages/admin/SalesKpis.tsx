@@ -343,6 +343,13 @@ export default function SalesKpis({
                         {bucket.label}
                       </h2>
                       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 lg:gap-[18px]">
+                        {bucket.key === 'fulfilment' && showsFulfilment && !delayed && (
+                          <DelayedSlot
+                            accent={BUCKET_ACCENT.fulfilment}
+                            failed={delayedFailed}
+                            onRetry={() => setTick((x) => x + 1)}
+                          />
+                        )}
                         {cards.map((m) => (
                           <SalesCard
                             key={m.key}
@@ -356,14 +363,6 @@ export default function SalesKpis({
                     </section>
                   );
                 })}
-              </div>
-            )}
-            {delayedFailed && (
-              <div style={CARD_SHELL} className="mt-7 text-center text-sm text-amber-800">
-                {t('admin.salesKpis.delayedFailed', { defaultValue: "Couldn't load delayed orders." })}{' '}
-                <button className="font-medium underline" onClick={() => setTick((x) => x + 1)}>
-                  {t('admin.salesKpis.retry', { defaultValue: 'Retry' })}
-                </button>
               </div>
             )}
             {from && (!buckets || buckets.includes('sales')) && (
@@ -771,6 +770,35 @@ function TopStyleLinks({ style }: { style: TopStyle }): ReactNode {
       <span className="hidden sm:inline">{myntra}</span>
       <ArrowUpRight size={12} className="text-neutral-400" />
     </a>
+  );
+}
+
+/** The Delayed card's place while it loads or after it failed, so the grid never shifts. */
+function DelayedSlot({ accent, failed, onRetry }: { accent: string; failed: boolean; onRetry: () => void }): ReactNode {
+  const { t } = useTranslation();
+  return (
+    <div style={{ ...CARD_SHELL, display: 'flex', flexDirection: 'column' }}>
+      <div className="mb-3.5 flex items-center gap-2.5">
+        <span style={{ flex: 'none', width: 7, height: 7, borderRadius: 2, background: accent }} />
+        <span className="text-xs font-bold uppercase leading-tight tracking-wider text-neutral-500">
+          {t('admin.salesKpis.delayed', { defaultValue: 'Delayed' })}
+        </span>
+      </div>
+      {failed ? (
+        <p className="text-sm text-amber-800">
+          {t('admin.salesKpis.delayedFailed', { defaultValue: "Couldn't load delayed orders." })}{' '}
+          <button className="font-medium underline" onClick={onRetry}>
+            {t('admin.salesKpis.retry', { defaultValue: 'Retry' })}
+          </button>
+        </p>
+      ) : (
+        <>
+          <Skeleton className="h-8 w-24 rounded-md" />
+          <Skeleton className="mt-2 h-3 w-12 rounded-md" />
+          <Skeleton className="mt-4 h-[30px] w-full rounded-md" />
+        </>
+      )}
+    </div>
   );
 }
 
