@@ -160,7 +160,8 @@ export const NAV_SECTIONS: NavSection[] = [
 
 const matches = (path: string, to: string) => {
   const p = to.split('?')[0];
-  return p !== '/' && (path === p || path.startsWith(p + '/'));
+  // Home pages can't be hidden: '/' and the Sampling dashboard office roles land on.
+  return p !== '/' && p !== '/sampling' && (path === p || path.startsWith(p + '/'));
 };
 
 /** Hidden for this deployment: a nav item in a hidden section, or a hidden path. */
