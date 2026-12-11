@@ -142,8 +142,8 @@ const OFFICE_HOME_ROLES: UserRole[] = [
 function HomeRoute() {
   const { user } = useAuth();
   const { search } = useLocation();
-  // Everyone who can open Sales & Stock starts there; the Sampling dashboard lives at /sampling.
-  if (hasAnyRole(user, PRODUCTION_READ_ROLES)) {
+  // Main role only, so a stage worker with an extra office role keeps their floor home.
+  if (user && PRODUCTION_READ_ROLES.includes(user.role) && !isHiddenPage('/admin/analytics/inventory-health')) {
     return <Navigate to="/admin/analytics/inventory-health" replace />;
   }
   if (hasAnyRole(user, OFFICE_HOME_ROLES)) {
