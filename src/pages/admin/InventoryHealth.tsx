@@ -290,8 +290,7 @@ export default function InventoryHealth(): ReactNode {
   };
   const canSeePipeline = hasAnyRole(user, PRODUCTION_BOARD_READ_ROLES);
   const [createFor, setCreateFor] = useState<InventoryStyle | null>(null);
-  // Sending a style to the pipeline is a production action — a different set
-  // (the page itself is open to every production reader).
+  // Adding remarks is a production action; the page itself is open to every production reader.
   const canProduce = hasAnyRole(user, PRODUCTION_WRITE_ROLES);
   // Pending disable/enable or pause/resume for one style.
   const [confirmFlag, setConfirmFlag] = useState<{ flag: StyleFlag; keys: string[]; next: boolean } | null>(null);
@@ -1234,7 +1233,7 @@ function SizeRow({
         )}
       </Cell>
 
-      <Cell label={t('admin.inventoryHealth.col.trend', { defaultValue: 'Trend · /d' })} align="right">
+      <Cell label={t('admin.inventoryHealth.col.trend', { defaultValue: 'Trend · /d' })} align="right" clip={false}>
         <TrendCell data={size.trend ?? []} dates={dates} t={t} />
       </Cell>
 
@@ -1291,10 +1290,12 @@ function CopyButton({ text, label }: { text: string; label: string }): ReactNode
 function Cell({
   label,
   align = 'left',
+  clip = true,
   children,
 }: {
   label: string;
   align?: 'left' | 'right';
+  clip?: boolean;
   children: ReactNode;
 }): ReactNode {
   const right = align === 'right';
@@ -1306,7 +1307,7 @@ function Cell({
         const el = e.currentTarget;
         el.title = el.scrollWidth > el.clientWidth ? el.innerText : '';
       }}
-      className={`flex min-w-0 items-center justify-between overflow-hidden ${right ? 'lg:justify-end' : 'lg:block lg:justify-start'}`}
+      className={`flex min-w-0 items-center justify-between ${clip ? 'overflow-hidden' : ''} ${right ? 'lg:justify-end' : 'lg:block lg:justify-start'}`}
     >
       <span className="text-[10px] font-bold uppercase tracking-wider text-neutral-400 lg:hidden">{label}</span>
       <span className="flex min-w-0 items-center whitespace-nowrap">{children}</span>
