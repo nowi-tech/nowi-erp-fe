@@ -143,7 +143,9 @@ function HomeRoute() {
   const { user } = useAuth();
   const { search } = useLocation();
   // Main role only, so a stage worker with an extra office role keeps their floor home.
-  if (user && PRODUCTION_READ_ROLES.includes(user.role) && !isHiddenPage('/admin/analytics/inventory-health')) {
+  // An old Sampling link (/?tab=…) still opens Sampling.
+  const samplingLink = /[?&](tab|q)=/.test(search);
+  if (user && !samplingLink && PRODUCTION_READ_ROLES.includes(user.role) && !isHiddenPage('/admin/analytics/inventory-health')) {
     return <Navigate to="/admin/analytics/inventory-health" replace />;
   }
   if (hasAnyRole(user, OFFICE_HOME_ROLES)) {
