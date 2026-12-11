@@ -324,10 +324,9 @@ export default function InventoryHealth(): ReactNode {
     [windowActive, dateFrom, dateTo, filter, card, inventory, debouncedSearch, category, sortKey, sortDir, channel],
   );
 
-  // Tab counts depend on the stock view, window and channel; the four cards also on the tab and category.
-  const kpiScope = `${inventory}|${days}|${channel}`;
-  const cardScope = `${kpiScope}|${filter}|${category}`;
-  const [kpiScopeLoaded, setKpiScopeLoaded] = useState('');
+  // Every count follows stock view, window, channel and category; tab numbers also the card, cards also the tab.
+  const kpiScope = `${inventory}|${days}|${channel}|${category}`;
+  const [loaded, setLoaded] = useState<{ scope: string; tab: FilterKey; card: CardKey | null } | null>(null);
 
   // Discard out-of-order responses when the query changes mid-flight.
   const reqRef = useRef(0);
@@ -372,7 +371,7 @@ export default function InventoryHealth(): ReactNode {
         setTotal(d.total);
         setKpis(d.kpis);
         setUnmatched(d.bestsellerUnmatched ?? []);
-        setKpiScopeLoaded(cardScope);
+        setLoaded({ scope: kpiScope, tab: filter, card });
         setCategories(d.categories);
         setTrendDates(d.trendDates);
         setSyncedAt(d.syncedAt);
@@ -385,7 +384,7 @@ export default function InventoryHealth(): ReactNode {
       .finally(() => {
         if (reqRef.current === my) setLoading(false);
       });
-  }, [load, reloadTick, cardScope]);
+  }, [load, reloadTick, kpiScope, filter, card]);
 
   // A button changed some styles: update their cards in place, then refresh only the counts.
   const patchStyles = (keys: string[], patch: Partial<InventoryStyle>, leaves: boolean): void => {
@@ -592,8 +591,8 @@ export default function InventoryHealth(): ReactNode {
   };
 
   // A count is blank only while the scope that produced it changes.
-  const countsFresh = !loading || kpiScopeLoaded.startsWith(`${kpiScope}|`);
-  const cardsFresh = !loading || kpiScopeLoaded === cardScope;
+  const countsFresh = !loading || (loaded?.scope === kpiScope && loaded.card === card);
+  const cardsFresh = !loading || (loaded?.scope === kpiScope && loaded.tab === filter);
   const shown = (n: number): number | undefined => (countsFresh ? n : undefined);
   const tabCount: Partial<Record<FilterKey, number>> = kpis
     ? { all: kpis.totalStyles, best: kpis.bestsellers, slow: kpis.slow, dead: kpis.dead, paused: kpis.paused, disabled: kpis.disabled }
