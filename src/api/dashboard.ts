@@ -32,6 +32,10 @@ export type DashboardStatusFilter =
   | 'listings_pending'
   | 'live';
 
+/** Flow a style came in through (mirrors the BE). Live hides relives unless `relive` is picked. */
+export const DASHBOARD_FLOW_FILTERS = ['new', 'colour', 'relive', 'bought_in', 'for_brand'] as const;
+export type DashboardFlowFilter = (typeof DASHBOARD_FLOW_FILTERS)[number];
+
 /** Inclusive activity window (YYYY-MM-DD), by style updatedAt. */
 export interface DashboardDateRange {
   from?: string;
@@ -113,6 +117,7 @@ export interface DashboardStylesParams {
   search?: string;
   /** Multi-select status filter, narrows the active tab. Sent comma-joined. */
   statuses?: DashboardStatusFilter[];
+  flows?: DashboardFlowFilter[];
   skip?: number;
   take?: number;
   from?: string;
@@ -145,13 +150,16 @@ export function getCycleTime(days = 30): Promise<CycleTimeResponse> {
 export async function getDashboardStyles(
   params: DashboardStylesParams = {},
 ): Promise<DashboardStylesResult> {
-  const { statuses, ...rest } = params;
+  const { statuses, flows, ...rest } = params;
   const res = await apiClient.get<DashboardStylesResult>(
     '/api/dashboard/styles',
     {
-      // Send statuses comma-joined (the BE normalises CSV → array) so we don't
-      // depend on Axios's array-bracket serialization. Omit when empty.
-      params: statuses?.length ? { ...rest, statuses: statuses.join(',') } : rest,
+      // Lists go comma-joined (the BE normalises CSV → array), not Axios's array brackets. Omit when empty.
+      params: {
+        ...rest,
+        ...(statuses?.length ? { statuses: statuses.join(',') } : {}),
+        ...(flows?.length ? { flows: flows.join(',') } : {}),
+      },
     },
   );
   return res.data;

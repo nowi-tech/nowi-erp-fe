@@ -31,6 +31,8 @@ import {
   getDashboardStyles,
   type DashboardStyleRow,
   type DashboardStyleTab,
+  DASHBOARD_FLOW_FILTERS,
+  type DashboardFlowFilter,
   type DashboardStatusFilter,
 } from '@/api/dashboard';
 import {
@@ -60,7 +62,7 @@ import {
 import { useDebounced } from '@/lib/useDebounced';
 import { formatStyleRef } from '@/lib/styleRef';
 import { HIDDEN_STYLE_TABS, FACTORY_MODE } from '@/lib/instance';
-import { sourceKind, sourceLabel } from '@/lib/styleSource';
+import { sourceKind, sourceLabel, type SourceKind } from '@/lib/styleSource';
 import { lifecycleKey } from '@/lib/styleLifecycle';
 
 /**
@@ -105,6 +107,13 @@ const ALL_TABS: DashboardStyleTab[] = [
   // no STATUS_OPTIONS_BY_TAB entry, so its status-filter control auto-hides.
   'parked',
 ];
+// Source chips read exactly like the Type column.
+const FLOW_SOURCE = {
+  new: 'sampling',
+  bought_in: 'third_party_manufactured',
+  for_brand: 'for_brand',
+} as const satisfies Partial<Record<DashboardFlowFilter, SourceKind>>;
+
 const TABS = ALL_TABS.filter((tk) => !HIDDEN_STYLE_TABS.includes(tk));
 
 // Multi-select status filter options per tab — only the statuses REACHABLE in
@@ -467,6 +476,8 @@ export default function StylesInFlightTable({
   // switch (a previous tab's statuses wouldn't apply to the new bucket).
   const [statuses, setStatuses] = useState<DashboardStatusFilter[]>([]);
   const statusOptions = STATUS_OPTIONS_BY_TAB[tab] ?? [];
+  // Flow chips — Live only.
+  const [flows, setFlows] = useState<DashboardFlowFilter[]>([]);
 
   const [rows, setRows] = useState<DashboardStyleRow[]>([]);
   const [tabCounts, setTabCounts] = useState<Partial<Record<DashboardStyleTab, number>>>({});
@@ -508,12 +519,13 @@ export default function StylesInFlightTable({
         tab,
         search: debouncedSearch.trim() || undefined,
         statuses: statuses.length ? statuses : undefined,
+        flows: tab === 'live' && flows.length ? flows : undefined,
         from,
         to,
         skip,
         take,
       }),
-    [tab, debouncedSearch, statuses, from, to],
+    [tab, debouncedSearch, statuses, flows, from, to],
   );
 
   // `silent` re-reads `count` rows after an action: no skeleton, old rows kept on failure.
@@ -594,6 +606,7 @@ export default function StylesInFlightTable({
   // invalidate `load` and trigger a redundant second fetch on every tab switch.
   useEffect(() => {
     setStatuses((prev) => (prev.length ? [] : prev));
+    setFlows((prev) => (prev.length ? [] : prev));
   }, [tab]);
 
   // Refetch the table AND let the Home refresh its cards.
@@ -831,10 +844,9 @@ export default function StylesInFlightTable({
   };
 
   // Sample sign-off (Approval #2) — approver-only, opens the shared verdict
-  // dialog (same as the workspace). Only in_sampling, non-china-import rows.
+  // dialog (same as the workspace). Only in_sampling rows.
   const canSampleApprove = (row: DashboardStyleRow) =>
     row.lifecycle === 'in_sampling' &&
-    row.source !== 'china_import' &&
     hasAnyRole(user, APPROVER_ROLES);
 
   const confirmSampleApprove = (body: SampleApproveStyleBody) => {
@@ -870,7 +882,6 @@ export default function StylesInFlightTable({
   const canStartCataloguing = (row: DashboardStyleRow) =>
     !FACTORY_MODE &&
     row.lifecycle === 'sample_approved' &&
-    row.source !== 'china_import' &&
     hasAnyRole(user, CATALOGUER_WRITE_ROLES);
 
   // Drafts only exist from before styles were minted on submit; the endpoint is admin-only.
@@ -1498,6 +1509,22 @@ export default function StylesInFlightTable({
                   )
                 }
                 onClear={() => setStatuses([])}
+                clearLabel={t('dashboard.table.statusFilter.clear', { defaultValue: 'Clear' })}
+              />
+            )}
+            {tab === 'live' && (
+              <FilterChips
+                ariaLabel={t('dashboard.table.columns.type', { defaultValue: 'Type' })}
+                options={DASHBOARD_FLOW_FILTERS.map((f) => ({
+                  value: f,
+                  label:
+                    f === 'colour' || f === 'relive'
+                      ? t(`dashboard.table.flowFilter.${f}` as const)
+                      : sourceLabel(t, FLOW_SOURCE[f]),
+                }))}
+                value={flows}
+                onToggle={(f) => setFlows(flows.includes(f) ? flows.filter((x) => x !== f) : [...flows, f])}
+                onClear={() => setFlows([])}
                 clearLabel={t('dashboard.table.statusFilter.clear', { defaultValue: 'Clear' })}
               />
             )}

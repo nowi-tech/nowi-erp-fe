@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { ChevronRight } from 'lucide-react';
 
@@ -26,8 +26,8 @@ import { cn } from '@/lib/utils';
 
 /**
  * Style intake page — thin wrapper around the shared
- * `<StyleIntakeForm>`. Owns the page chrome (breadcrumb, h1, source
- * toggle, reviewer card, sticky footer); the form itself is the
+ * `<StyleIntakeForm>`. Owns the page chrome (breadcrumb, h1,
+ * reviewer card, sticky footer); the form itself is the
  * exact same component the edit modal renders, so the two flows
  * never drift apart.
  */
@@ -35,15 +35,7 @@ export default function NewIntake() {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const toast = useToast();
-  const [params] = useSearchParams();
-
-  // China-import is hidden from the UI for now: the source toggle is gone, so
-  // the source is fixed at mount. `?source=china_import` still opens the china
-  // form for the (nav-hidden) /china-import registry's "New" button.
-  const source: StyleSource =
-    (params.get('source') as StyleSource | null) === 'china_import'
-      ? 'china_import'
-      : 'sampling';
+  const source: StyleSource = 'sampling';
   const [fabrics, setFabrics] = useState<Fabric[]>([]);
   const [categories, setCategories] = useState<CategoryWithStyleCode[]>([]);
   const [collections, setCollections] = useState<Collection[]>([]);
@@ -105,9 +97,9 @@ export default function NewIntake() {
 
   const submitDisabled = !valid;
   // Submit verb reacts to the fork. The colour / based-on paths spell out
-  // what they do; new-design / china just submit for approval.
+  // what they do; a new design just submits for approval.
   const submitLabel =
-    source === 'china_import' || forkMode === 'new' || forkMode === 'for_brand'
+    forkMode === 'new' || forkMode === 'for_brand'
       ? t('admin.styles.intake.submitForApproval')
       : forkMode === 'colour'
         ? t('admin.styles.intake.fork.submitColour')
@@ -121,13 +113,9 @@ export default function NewIntake() {
     : // A relive asks for nothing else — the old style # IS the submission.
       forkMode === 'relive'
       ? t('admin.styles.intake.fork.needsRelive')
-      : forkMode === 'third_party_manufactured'
-        ? t('admin.styles.intake.fork.needsFactoryAndFields', {
-            defaultValue: 'Choose who made it and complete the required fields to submit.',
-          })
-        : forkMode === 'for_brand'
+      : forkMode === 'for_brand'
           ? t('admin.styles.intake.fork.needsBrandAndFields')
-        : forkMode !== 'new' && source !== 'china_import'
+        : forkMode !== 'new' && forkMode !== 'third_party_manufactured'
           ? t('admin.styles.intake.fork.needsTargetAndFields', {
               defaultValue:
                 'Pick the source style and complete the required fields to submit.',

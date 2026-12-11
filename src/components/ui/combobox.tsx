@@ -116,9 +116,11 @@ export function Combobox<V extends string | number = string | number>({
   // Dialog's scroll container) can't clip it. Track the trigger's rect to
   // position the fixed menu directly under it.
   const [menuRect, setMenuRect] = useState<{
-    top: number;
+    top?: number;
+    bottom?: number;
     left: number;
     width: number;
+    listMax: number;
   } | null>(null);
 
   const selected = useMemo(
@@ -176,7 +178,17 @@ export function Combobox<V extends string | number = string | number>({
     if (!open) return;
     const place = () => {
       const r = rootRef.current?.getBoundingClientRect();
-      if (r) setMenuRect({ top: r.bottom + 4, left: r.left, width: r.width });
+      if (!r) return;
+      // Search + add rows take ~100px above a list of up to 260px; flip up when below can't hold it.
+      const below = window.innerHeight - r.bottom - 12;
+      const above = r.top - 12;
+      const up = below < 360 && above > below;
+      setMenuRect({
+        ...(up ? { bottom: window.innerHeight - r.top + 4 } : { top: r.bottom + 4 }),
+        left: r.left,
+        width: r.width,
+        listMax: Math.max(120, Math.min(260, (up ? above : below) - 100)),
+      });
     };
     place();
     window.addEventListener('scroll', place, true);
@@ -315,6 +327,7 @@ export function Combobox<V extends string | number = string | number>({
             style={{
               position: 'fixed',
               top: menuRect.top,
+              bottom: menuRect.bottom,
               left: menuRect.left,
               width: menuRect.width,
             }}
@@ -339,7 +352,7 @@ export function Combobox<V extends string | number = string | number>({
               />
             </div>
 
-            <div className="max-h-[260px] overflow-y-auto py-1">
+            <div className="overflow-y-auto py-1" style={{ maxHeight: menuRect.listMax }}>
               {onAddNew && addRowLabel && (
                 <button
                   type="button"

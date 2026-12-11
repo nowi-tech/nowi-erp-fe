@@ -46,7 +46,7 @@ export interface NavSection {
 }
 
 /* Nav follows the simplified post-redesign IA (docs/DASHBOARD_REDESIGN.md):
-   Dashboard · Sampling · Production · Users · Master Data, plus China Import +
+   Dashboard · Sampling · Production · Users · Master Data, plus
    Fabric Library, plus the floor/stage drop-in surfaces for super_admin. GRN
    (the dispatch ledger + production challans tab) sits in Overview, not
    Analytics — it is day-to-day work, not a report. Role-gating is unchanged: an
@@ -100,13 +100,6 @@ export const NAV_SECTIONS: NavSection[] = [
       // A factory's work starts from a brand's PO.
       ...(FACTORY_MODE ? [{ to: '/purchase-orders', icon: <FileText size={18} />, labelKey: 'admin.nav.purchaseOrders', roles: [...PRODUCTION_READ_ROLES] }] : []),
       { to: '/admin/production', icon: <Factory size={18} />, labelKey: 'admin.nav.productionPipeline', roles: [...PRODUCTION_BOARD_READ_ROLES] },
-      // China Import is a simple, separate flow for NW- prefixed imported
-      // styles. HIDDEN from the nav (empty roles) alongside the retired Styles
-      // registry — but the /china-import ROUTE stays live (unlike sampling, it
-      // has no Dashboard replacement: it's the only place to list AND create
-      // china_import styles). Reachable by direct URL; restore roles to unhide.
-      // ponytail: empty roles = hidden from all (roles.some(...) is false).
-      { to: '/china-import', icon: <Container size={18} />, labelKey: 'admin.nav.chinaImport', roles: [] },
       // Fabric Library = the master fabric catalogue used across styles.
       // fabric_manager is added inline (not via PD_ROLES) so the fabric desk
       // sees the fabric library without gaining the other PD_ROLES nav links.

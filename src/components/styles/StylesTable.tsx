@@ -104,7 +104,7 @@ interface Props {
   /**
    * `"full"` (default) — all sampling-workflow columns (Stage, Approval,
    *   Web, Updated).
-   * `"compact"` — minimal set for non-sampling flows (China Import): Style #,
+   * `"compact"` — minimal set for non-sampling flows: Style #,
    *   Working Name, Colour, Updated. Hides Stage / Approval / Web.
    */
   variant?: 'full' | 'compact';
@@ -182,7 +182,7 @@ function StyleTypePill({ style }: { style: Style }) {
       </Badge>
     );
   }
-  // Not our own sampling (China Import, Bought in, Made for a brand…): name the source.
+  // Not our own sampling (Bought in, Made for a brand…): name the source.
   const source = sourceKind(style);
   if (source !== 'sampling') {
     return (
@@ -887,7 +887,7 @@ export default function StylesTable({
  *
  * onApprove/onPark/onRevive are wired by the parent page so callbacks
  * can navigate into the right dialog (sampling needs a checklist) or
- * fire a direct API call (china_import + park + revive are one-click).
+ * fire a direct API call (park + revive are one-click).
  */
 function RowActions({
   style,
