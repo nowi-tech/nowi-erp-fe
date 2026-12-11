@@ -81,7 +81,7 @@ interface CoreSpecsState {
   fabricId: number | null;
   /** Whose label it carries — 3rd-party styles only. */
   brandId: number | null;
-  /** "Made by" factory — Bought in only. */
+  /** "Made by" factory — a sampling design not yet sent. */
   factoryId: number | null;
   primaryColour: string;
   /** Days, kept as a string so an empty input distinguishes from `0`. */
@@ -211,7 +211,7 @@ export function CoreSpecsEditModal({
         collectionId: form.collectionId ?? undefined,
         fabricId: form.fabricId,
         brandId: form.brandId,
-        ...(boughtIn || samplingFactory ? { factoryId: form.factoryId } : {}),
+        ...(samplingFactory ? { factoryId: form.factoryId } : {}),
         primaryColour: form.primaryColour.trim() || null,
         samplingTimeline: form.samplingTimeline.trim() || null,
         referenceLink: form.referenceLink.trim() || null,
@@ -329,7 +329,7 @@ export function CoreSpecsEditModal({
             />
           </div>
         )}
-        {(boughtIn || samplingFactory) && (
+        {samplingFactory && (
           <div>
             <Label>{t('admin.styles.intake.fork.madeByLabel', { defaultValue: 'Made by' })}</Label>
             <PartyPicker
@@ -337,7 +337,8 @@ export function CoreSpecsEditModal({
               value={form.factoryId}
               onChange={(factoryId) => setForm((f) => ({ ...f, factoryId }))}
               current={style.factory}
-              noneLabel={samplingFactory ? t('admin.styles.intake.fork.madeByNone', { defaultValue: 'None' }) : undefined}
+              // Only Made for a brand may leave it empty; a new design is made somewhere.
+              noneLabel={style.brandId != null ? t('admin.styles.intake.fork.madeByNone', { defaultValue: 'None' }) : undefined}
             />
           </div>
         )}

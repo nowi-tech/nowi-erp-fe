@@ -156,7 +156,7 @@ type FormState = {
   fabricId: number | null;
   /** Whose label it carries — the two 3rd-party forks. */
   brandId: number | null;
-  /** "Made by" factory — Bought in only. */
+  /** "Made by" factory — the sampling designs that ask for one. */
   factoryId: number | null;
   sampleFabricRequired: string;
   gender: Gender;
@@ -699,10 +699,6 @@ const StyleIntakeForm = forwardRef<StyleIntakeFormHandle, StyleIntakeFormProps>(
       setForkMode(next);
       setForkTarget(null);
       setThirdPartyCode('');
-      // Bought in's maker isn't a sampling factory: drop it moving in or out.
-      if (next === 'third_party_manufactured' || forkMode === 'third_party_manufactured') {
-        setForm((f) => ({ ...f, factoryId: null }));
-      }
       notifyForkModeChange?.(next);
     };
 
@@ -738,8 +734,6 @@ const StyleIntakeForm = forwardRef<StyleIntakeFormHandle, StyleIntakeFormProps>(
     const editsBrand =
       !showFork &&
       (style?.source === 'third_party_manufactured' || style?.brandId != null);
-    // Bought in records which factory made it.
-    const editsFactory = !showFork && style?.source === 'third_party_manufactured';
     // A sampled design may be made by another factory; a linked one (Khandsa) receives it on save.
     const asksSamplingFactory = showFork && (forkMode === 'new' || forkMode === 'for_brand') && !FACTORY_MODE;
     // ...and stays editable until it has been sent (the BE refuses after).
@@ -783,9 +777,10 @@ const StyleIntakeForm = forwardRef<StyleIntakeFormHandle, StyleIntakeFormProps>(
     const categoryOk = inheritsIdentity || categoryId != null;
     const nameOk = inheritsIdentity || form.workingName.trim().length > 0;
     const brandOk = !isForBrand || form.brandId != null;
-    const factoryOk = !isThirdParty || form.factoryId != null;
+    // A new design names the factory that makes it (Gurukul unless changed).
+    const factoryOk = !(asksSamplingFactory && forkMode === 'new') || form.factoryId != null;
     // A new design that will be sampled names its fabric and the estimate per sample.
-    const fabricRequired = !FACTORY_MODE && !isEdit && !isChinaImport && !skipsSampling;
+    const fabricRequired = !FACTORY_MODE && !isEdit && !skipsSampling;
     const fabricOk =
       !fabricRequired || (form.fabricId != null && Number(form.sampleFabricRequired) > 0);
     const isValid =
@@ -831,7 +826,7 @@ const StyleIntakeForm = forwardRef<StyleIntakeFormHandle, StyleIntakeFormProps>(
         // Only where the form shows it, so a brand left on another fork never travels.
         brandId: asksBrand || editsBrand ? form.brandId : undefined,
         factoryId:
-          isThirdParty || editsFactory || asksSamplingFactory || editsSamplingFactory ? form.factoryId : undefined,
+          asksSamplingFactory || editsSamplingFactory ? form.factoryId : undefined,
       };
       // Source only travels on create. PATCH already knows it.
       if (!isEdit) base.source = source;
@@ -955,6 +950,7 @@ const StyleIntakeForm = forwardRef<StyleIntakeFormHandle, StyleIntakeFormProps>(
           onChange={(id) => set('factoryId', id)}
           current={style?.factory}
           noneLabel={noneLabel}
+          defaultInternal={showFork && forkMode === 'new'}
         />
       </div>
     );
@@ -1063,7 +1059,6 @@ const StyleIntakeForm = forwardRef<StyleIntakeFormHandle, StyleIntakeFormProps>(
               {asksBrand && (
                 <div className="mt-4 max-w-md space-y-4">
                   {brandField(isForBrand)}
-                  {isThirdParty && factoryField(true)}
                   <div>
                     <Label>{t('admin.styles.intake.fork.thirdPartyPickLabel')}</Label>
                     <Input
@@ -1073,6 +1068,13 @@ const StyleIntakeForm = forwardRef<StyleIntakeFormHandle, StyleIntakeFormProps>(
                       autoCapitalize="characters"
                     />
                   </div>
+                </div>
+              )}
+              {asksSamplingFactory && (
+                <div className="mt-4 max-w-md">
+                  {isForBrand
+                    ? factoryField(false, t('admin.styles.intake.fork.madeByNone', { defaultValue: 'None' }))
+                    : factoryField(true)}
                 </div>
               )}
             </IntakeCard>
@@ -1273,9 +1275,10 @@ const StyleIntakeForm = forwardRef<StyleIntakeFormHandle, StyleIntakeFormProps>(
                 </div>
               )}
               {editsBrand && brandField(false)}
-              {editsFactory && factoryField(false)}
-              {(asksSamplingFactory || editsSamplingFactory) &&
-                factoryField(false, t('admin.styles.intake.fork.madeByNone', { defaultValue: 'None' }))}
+              {editsSamplingFactory &&
+                (style?.brandId != null
+                  ? factoryField(false, t('admin.styles.intake.fork.madeByNone', { defaultValue: 'None' }))
+                  : factoryField(false))}
               <div>
                 <Label>
                   {t('admin.styles.intake.primaryColour')}

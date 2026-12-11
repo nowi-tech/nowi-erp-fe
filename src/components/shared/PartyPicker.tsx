@@ -19,13 +19,15 @@ interface Props {
   noneLabel?: string;
   /** The saved party, kept listed even if it has since been deactivated. */
   current?: { id: number; name: string } | null;
+  /** While empty, picks our own (internal) factory once the list loads. */
+  defaultInternal?: boolean;
 }
 
 /** Brand / "Made by" picker with "+ Add": a new name is saved as a party with this role. */
-export function PartyPicker({ role, value, onChange, nowiOption = false, noneLabel, current }: Props) {
+export function PartyPicker({ role, value, onChange, nowiOption = false, noneLabel, current, defaultInternal }: Props) {
   const { t } = useTranslation();
   const toast = useToast();
-  const [parties, setParties] = useState<{ id: number; name: string }[]>([]);
+  const [parties, setParties] = useState<{ id: number; name: string; isInternal?: boolean }[]>([]);
 
   useEffect(() => {
     let live = true;
@@ -45,6 +47,12 @@ export function PartyPicker({ role, value, onChange, nowiOption = false, noneLab
       live = false;
     };
   }, [role]);
+
+  useEffect(() => {
+    if (!defaultInternal || value != null) return;
+    const own = parties.find((p) => p.isInternal);
+    if (own) onChange(own.id);
+  }, [defaultInternal, value, parties]);
 
   const add = useQuickAddParty(
     role,
