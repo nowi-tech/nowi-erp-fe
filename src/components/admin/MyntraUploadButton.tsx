@@ -119,7 +119,7 @@ export function MyntraUploadButton({ kind, onDone }: { kind: 'orders' | 'returns
         {uploading
           ? t('admin.salesKpis.uploading', { defaultValue: 'Importing…' })
           : kind === 'orders'
-            ? t('admin.salesKpis.upload', { defaultValue: 'Upload report' })
+            ? t('admin.salesKpis.upload', { defaultValue: 'Upload orders report' })
             : t('admin.salesKpis.uploadReturns', { defaultValue: 'Upload returns report' })}
       </button>
     </div>

@@ -87,7 +87,15 @@ function NavRow({
           >
             {item.icon}
           </span>
-          {!collapsed && <span className="truncate">{label}</span>}
+          {!collapsed &&
+            (item.subLabelKey ? (
+              <span className="flex min-w-0 flex-col leading-tight">
+                <span className="truncate">{label}</span>
+                <span className="truncate text-[10px] text-[var(--color-muted-foreground)]">{t(item.subLabelKey)}</span>
+              </span>
+            ) : (
+              <span className="truncate">{label}</span>
+            ))}
         </>
       )}
     </NavLink>
@@ -595,7 +603,7 @@ export default function AdminShell() {
           </div>
         </header>
 
-        <main className="flex-1 overflow-auto p-4 sm:p-6 lg:p-8 pb-[calc(4rem+env(safe-area-inset-bottom))] lg:pb-8 max-w-[1400px] w-full mx-auto">
+        <main className="flex-1 overflow-x-clip p-4 sm:p-6 lg:p-8 pb-[calc(4rem+env(safe-area-inset-bottom))] lg:pb-8 max-w-[1400px] w-full mx-auto">
           <Outlet />
         </main>
 

@@ -138,8 +138,15 @@ const OFFICE_HOME_ROLES: UserRole[] = [
  */
 function HomeRoute() {
   const { user } = useAuth();
+  const { search } = useLocation();
+  // Main role only, so a stage worker with an extra office role keeps their floor home.
+  // An old Sampling link (/?tab=…) still opens Sampling.
+  const samplingLink = /[?&](tab|q)=/.test(search);
+  if (user && !samplingLink && PRODUCTION_READ_ROLES.includes(user.role) && !isHiddenPage('/admin/analytics/inventory-health')) {
+    return <Navigate to="/admin/analytics/inventory-health" replace />;
+  }
   if (hasAnyRole(user, OFFICE_HOME_ROLES)) {
-    return <Home />;
+    return <Navigate to={`/sampling${search}`} replace />;
   }
   // Submit-only role has no dashboard — drop it straight onto the intake form.
   if (hasRole(user, 'design_submitter')) {
@@ -209,6 +216,16 @@ function App() {
                   <S>
                     <HomeRoute />
                   </S>
+                }
+              />
+              <Route
+                path="sampling"
+                element={
+                  <ProtectedRoute allowedRoles={OFFICE_HOME_ROLES}>
+                    <S>
+                      <Home />
+                    </S>
+                  </ProtectedRoute>
                 }
               />
             </Route>

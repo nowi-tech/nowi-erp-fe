@@ -259,7 +259,7 @@ export default function StyleWorkspace() {
   // Where the user came from (the exact dashboard tab / registry), stashed in
   // router state on navigate-in. Falls back to the dashboard for deep links
   // and hard refreshes (which drop history state).
-  const backTo = (location.state as { from?: string } | null)?.from ?? '/';
+  const backTo = (location.state as { from?: string } | null)?.from ?? '/sampling';
   const toast = useToast();
   const { user } = useAuth();
   const roles = userAllRoles(user);
@@ -821,7 +821,7 @@ export default function StyleWorkspace() {
             {t('admin.styles.workspace.back', { defaultValue: 'Back' })}
           </button>
           <div className="flex items-center gap-3 flex-wrap">
-            <h1 className="font-mono text-3xl font-semibold text-[var(--color-primary)] tracking-tight m-0">
+            <h1 className="min-w-0 break-all font-mono text-3xl font-semibold text-[var(--color-primary)] tracking-tight m-0">
               {formatStyleRef(style, t('admin.styles.draft'))}
             </h1>
             {/* A 3rd-party style names its source; the NOWI prefix already implies sampling. */}
