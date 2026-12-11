@@ -832,7 +832,7 @@ export default function StyleWorkspace() {
             {t('admin.styles.workspace.back', { defaultValue: 'Back' })}
           </button>
           <div className="flex items-center gap-3 flex-wrap">
-            <h1 className="font-mono text-3xl font-semibold text-[var(--color-primary)] tracking-tight m-0">
+            <h1 className="min-w-0 break-all font-mono text-3xl font-semibold text-[var(--color-primary)] tracking-tight m-0">
               {formatStyleRef(style, t('admin.styles.draft'))}
             </h1>
             {/* For China Import styles the source IS the story — surface it.
