@@ -44,6 +44,16 @@ export function FilterRailDivider() {
 export const RAIL_SELECT_CLASS =
   'h-9 cursor-pointer rounded-md border-none bg-transparent px-3 text-sm font-semibold text-[var(--color-foreground)] transition hover:bg-neutral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]/30';
 
+/** A rail dropdown with its name in grey before it. */
+export function FilterRailField({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <label className="flex items-center gap-1 pl-3 text-[13px] font-medium text-[var(--color-muted-foreground)]">
+      {label}
+      {children}
+    </label>
+  );
+}
+
 /**
  * A segmented pill group (the "All stock · Real · Virtual" control). `value`
  * is compared against each option's `value`; the active one takes the primary

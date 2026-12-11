@@ -13,6 +13,7 @@ import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import {
   FilterRail,
   FilterRailDivider,
+  FilterRailField,
   RAIL_SELECT_CLASS,
 } from '@/components/ui/filter-rail';
 import { todayISO } from '@/lib/date';
@@ -44,6 +45,8 @@ import { refreshAllEasyEcom, SALES_CHANNELS, channelName, type SalesChannel } fr
 /** Refresh POSTs a background recompute, then polls GET until `syncing` clears. */
 const REFRESH_POLL_MS = 5_000;
 const REFRESH_MAX_WAIT_MS = 3 * 60_000;
+/** The passive watcher outlasts the API's 20-min EasyEcom report wait, then reloads once. */
+const SYNC_WATCH_MAX_MS = 21 * 60_000;
 
 // ── Neutral palette: colour = meaning only ───────────────────────────────
 // Red = act now (out/critical), amber = watch, everything else neutral grey.
@@ -453,7 +456,7 @@ export default function InventoryHealth(): ReactNode {
         clearInterval(id);
         setSyncing(false);
         setReloadTick((n) => n + 1); // pull the fresh data race-safely
-      } else if (elapsed >= REFRESH_MAX_WAIT_MS) {
+      } else if (elapsed >= SYNC_WATCH_MAX_MS) {
         // Give up watching WITHOUT reloading — a reload would re-read syncing=true
         // and restart this interval forever. The banner clears; manual Refresh stays.
         clearInterval(id);
@@ -665,7 +668,7 @@ export default function InventoryHealth(): ReactNode {
         </div>
 
         <FilterRail className="mt-4">
-          <RailField label={t('admin.inventoryHealth.inv.group', { defaultValue: 'Stock' })}>
+          <FilterRailField label={t('admin.inventoryHealth.inv.group', { defaultValue: 'Stock' })}>
             <select value={inventory} onChange={(e) => setInventory(e.target.value as typeof inventory)} className={RAIL_SELECT_CLASS}>
               {(['all', 'real', 'virtual'] as const).map((v) => (
                 <option key={v} value={v}>
@@ -673,41 +676,41 @@ export default function InventoryHealth(): ReactNode {
                 </option>
               ))}
             </select>
-          </RailField>
+          </FilterRailField>
           <FilterRailDivider />
-          <RailField label={t('admin.inventoryHealth.channel', { defaultValue: 'Channel' })}>
+          <FilterRailField label={t('admin.inventoryHealth.channel', { defaultValue: 'Channel' })}>
             <select value={channel} onChange={(e) => setChannel(e.target.value as SalesChannel)} className={RAIL_SELECT_CLASS}>
               {SALES_CHANNELS.map((c) => (
                 <option key={c} value={c}>{channelLabel(c)}</option>
               ))}
             </select>
-          </RailField>
+          </FilterRailField>
           <FilterRailDivider />
-          <RailField label={t('admin.inventoryHealth.filterCategory', { defaultValue: 'Category' })}>
+          <FilterRailField label={t('admin.inventoryHealth.filterCategory', { defaultValue: 'Category' })}>
             <select value={category} onChange={(e) => setCategory(e.target.value)} className={`${RAIL_SELECT_CLASS} max-w-[11rem]`}>
               <option value="">{t('admin.inventoryHealth.categoryAll', { defaultValue: 'All categories' })}</option>
               {categories.map((c) => (
                 <option key={c} value={c}>{c}</option>
               ))}
             </select>
-          </RailField>
+          </FilterRailField>
           <FilterRailDivider />
-          <RailField label={t('admin.inventoryHealth.sortBy', { defaultValue: 'Sort' })}>
+          <FilterRailField label={t('admin.inventoryHealth.sortBy', { defaultValue: 'Sort' })}>
             <select value={sortKey ?? 'default'} onChange={(e) => onSortPick(e.target.value as SortKey | 'default')} className={RAIL_SELECT_CLASS}>
               <option value="default">{t('admin.inventoryHealth.sort.default', { defaultValue: 'Default' })}</option>
               {SORT_KEYS.map((k) => (
                 <option key={k} value={k}>{t(`admin.inventoryHealth.sort.${k}`, { defaultValue: SORT_LABEL[k] })}</option>
               ))}
             </select>
-          </RailField>
+          </FilterRailField>
           <FilterRailDivider />
-          <RailField label={t('admin.inventoryHealth.duration', { defaultValue: 'Duration' })}>
+          <FilterRailField label={t('admin.inventoryHealth.duration', { defaultValue: 'Duration' })}>
             <select value={String(days)} onChange={(e) => setUrl({ days: e.target.value === '30' ? null : e.target.value })} className={RAIL_SELECT_CLASS}>
               {DURATIONS.map((d) => (
                 <option key={d} value={String(d)}>{t('admin.inventoryHealth.lastDays', { defaultValue: 'Last {{n}} days', n: d })}</option>
               ))}
             </select>
-          </RailField>
+          </FilterRailField>
         </FilterRail>
       </div>
 
@@ -1478,16 +1481,6 @@ const CARD_CHIP_MUTED = 'border-neutral-300 bg-neutral-100 text-neutral-600';
 const CARD_BTN = 'inline-flex min-h-[34px] items-center rounded-[10px] border bg-white px-3 text-[13px] font-semibold transition hover:bg-neutral-50';
 const SALES_CHIP = 'inline-flex min-h-[34px] items-center gap-1.5 rounded-lg border px-2.5 text-[13px] transition hover:bg-indigo-50';
 const RANK_CHIP = 'rounded bg-amber-100 px-1.5 py-px text-[11px] font-bold text-amber-800';
-
-/** A filter-bar dropdown with its name in grey before it. */
-function RailField({ label, children }: { label: string; children: ReactNode }): ReactNode {
-  return (
-    <label className="flex items-center gap-1 pl-3 text-[13px] font-medium text-[var(--color-muted-foreground)]">
-      {label}
-      {children}
-    </label>
-  );
-}
 
 /** Amber, matching the Cut size summary card — a broken size ladder is not the
  *  same emergency as a style with nothing left, and must not look like one. */
