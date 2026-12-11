@@ -262,7 +262,7 @@ export default function StyleWorkspace() {
   // Where the user came from (the exact dashboard tab / registry), stashed in
   // router state on navigate-in. Falls back to the dashboard for deep links
   // and hard refreshes (which drop history state).
-  const backTo = (location.state as { from?: string } | null)?.from ?? '/';
+  const backTo = (location.state as { from?: string } | null)?.from ?? '/sampling';
   const toast = useToast();
   const { user } = useAuth();
   const roles = userAllRoles(user);
