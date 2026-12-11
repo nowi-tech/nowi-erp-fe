@@ -692,6 +692,8 @@ const StyleIntakeForm = forwardRef<StyleIntakeFormHandle, StyleIntakeFormProps>(
       setForkMode(next);
       setForkTarget(null);
       setThirdPartyCode('');
+      // New design's factory is pre-filled; the other paths start empty.
+      if (forkMode === 'new' && next !== 'new') setForm((f) => ({ ...f, factoryId: null }));
       notifyForkModeChange?.(next);
     };
 
