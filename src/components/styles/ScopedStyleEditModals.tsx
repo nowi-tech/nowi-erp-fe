@@ -339,6 +339,7 @@ export function CoreSpecsEditModal({
               current={style.factory}
               // Only Made for a brand may leave it empty; a new design is made somewhere.
               noneLabel={style.brandId != null ? t('admin.styles.intake.fork.madeByNone', { defaultValue: 'None' }) : undefined}
+              defaultInternal={style.brandId == null}
             />
           </div>
         )}

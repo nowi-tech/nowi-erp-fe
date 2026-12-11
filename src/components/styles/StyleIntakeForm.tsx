@@ -692,8 +692,8 @@ const StyleIntakeForm = forwardRef<StyleIntakeFormHandle, StyleIntakeFormProps>(
       setForkMode(next);
       setForkTarget(null);
       setThirdPartyCode('');
-      // New design's factory is pre-filled; the other paths start empty.
-      if (forkMode === 'new' && next !== 'new') setForm((f) => ({ ...f, factoryId: null }));
+      // Made for a brand starts on None; other paths ignore the factory, so a pick survives a detour.
+      if (forkMode === 'new' && next === 'for_brand') setForm((f) => ({ ...f, factoryId: null }));
       notifyForkModeChange?.(next);
     };
 
@@ -941,7 +941,7 @@ const StyleIntakeForm = forwardRef<StyleIntakeFormHandle, StyleIntakeFormProps>(
           onChange={(id) => set('factoryId', id)}
           current={style?.factory}
           noneLabel={noneLabel}
-          defaultInternal={showFork && forkMode === 'new'}
+          defaultInternal={showFork ? forkMode === 'new' : editsSamplingFactory && style?.brandId == null}
         />
       </div>
     );
