@@ -1,11 +1,13 @@
-import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
-import { ArrowUpRight, HeartPulse, Info } from 'lucide-react';
+import { ArrowUpRight, Download, HeartPulse, Info } from 'lucide-react';
 import { Skeleton } from '@/components/ui/skeleton';
 import { DateRangePicker } from '@/components/ui/DateRangePicker';
-import { FilterRail, FilterRailDivider, FilterRailSegments } from '@/components/ui/filter-rail';
-import { dayLabel, todayISO } from '@/lib/date';
+import CancellationSection from '@/components/admin/CancellationSection';
+import { FilterRail, FilterRailDivider, FilterRailField, RAIL_SELECT_CLASS } from '@/components/ui/filter-rail';
+import { dayLabel, dayTimeLabel, todayISO } from '@/lib/date';
+import { useToast } from '@/components/ui/toast';
 import { MyntraUploadButton } from '@/components/admin/MyntraUploadButton';
 import { CARD_SHELL, DISPLAY, SANS, Sparkline } from '@/components/admin/kpiPrimitives';
 import { useAuth } from '@/context/auth';
@@ -14,8 +16,9 @@ import { HoverThumbnail } from '@/components/dashboard/StylesInFlightTable';
 import { UrgencyPill } from '@/pages/admin/InventoryHealth';
 import { hasAnyRole } from '@/lib/userRoles';
 import {
+  downloadDelayedCsv,
   getCancellations,
-  getFulfilmentActivity,
+  getDelayed,
   getSalesKpis,
   getTopItems,
   type CancellationSection as CancellationData,
@@ -31,11 +34,19 @@ import {
   type TopStyle,
 } from '@/api/salesKpis';
 
-// Recharts ships only with the Fulfilment page.
-const CancellationSection = lazy(() => import('@/components/admin/CancellationSection'));
 
 
 /** Per-bucket accent — cards in a bucket share a colour so groups read at a glance. */
+/** Cards the API still sends, for TAT Breached's base, that managers don't read. */
+const HIDDEN_CARDS = new Set(['toDispatch', 'dispatched']);
+
+/** Cards that lead their section, in this order; the rest keep the API's order. */
+const FIRST_CARDS = ['delayed', 'failedHandover'];
+/** Cards where a fall is the good news, so their trend chip reads green going down. */
+const LOWER_IS_BETTER = new Set(['delayed', 'failedHandover', 'customerCancelled', 'platformCancelled', 'tatBreached', 'rto', 'rtv']);
+
+const cardRank = (key: string): number => (FIRST_CARDS.includes(key) ? FIRST_CARDS.indexOf(key) : FIRST_CARDS.length);
+
 const BUCKET_ACCENT: Record<SalesBucket, string> = {
   sales: '#3b5bdb',
   fulfilment: '#e8590c',
@@ -118,6 +129,9 @@ export default function SalesKpis({
   // Cancellations before dispatch: totals, whose fault, and why.
   const [cancellations, setCancellations] = useState<CancellationData | null>(null);
   const [cancellationsFailed, setCancellationsFailed] = useState(false);
+  // The Delayed card loads on its own, so a slow or failed one leaves the rest of the page up.
+  const [delayed, setDelayed] = useState<SalesMetric | null>(null);
+  const [delayedFailed, setDelayedFailed] = useState(false);
   const today = todayISO();
   // One range drives every section on the page; empty until the first load adopts the server's default (the last day with data).
   const [from, setFrom] = useState('');
@@ -125,8 +139,6 @@ export default function SalesKpis({
   // Real / virtual view — by the warehouse that shipped each line.
   const [inventory, setInventory] = useState<SalesInventoryView>('all');
   const [channel, setChannel] = useState<SalesChannel>('all');
-  // Fulfilment only: count by the day the order was placed, or by the day each thing happened.
-  const [view, setView] = useState<'orders' | 'activity'>('orders');
   const [tick, setTick] = useState(0);
 
   // Which query the screen is currently showing. The load effect bumps it on every
@@ -137,26 +149,16 @@ export default function SalesKpis({
 
   // Only the Fulfilment page shows the breakdown.
   const showsFulfilment = !buckets || buckets.includes('fulfilment');
-  const byActivity = showsFulfilment && view === 'activity';
 
   useEffect(() => {
     const my = ++queryRef.current;
     let cancelled = false;
     setLoading(true);
     setFailed(false);
-    if (byActivity) {
-      setCancellations(null);
-      setCancellationsFailed(false);
-    }
-    Promise.all([getSalesKpis(from, to, inventory, channel), byActivity ? getFulfilmentActivity(from, to, inventory, channel) : null])
-      .then(([kpis, activity]) => {
+    getSalesKpis(from, to, inventory, channel)
+      .then((d) => {
         if (cancelled || queryRef.current !== my) return;
-        // The activity view swaps in its own Fulfilment cards.
-        const d = activity
-          ? { ...kpis, metrics: [...kpis.metrics.filter((m) => m.bucket !== 'fulfilment'), ...activity.metrics] }
-          : kpis;
         setData(d);
-        if (activity) setCancellations(activity.cancellations);
         if (!from) {
           setFrom(d.from);
           setTo(d.to);
@@ -173,11 +175,27 @@ export default function SalesKpis({
     return () => {
       cancelled = true;
     };
-  }, [from, to, inventory, channel, tick, byActivity]);
+  }, [from, to, inventory, channel, tick]);
 
   useEffect(() => {
-    // The activity view brings its own breakdown with its cards.
-    if (!showsFulfilment || byActivity || !from) return;
+    if (!showsFulfilment || !from) return;
+    let cancelled = false;
+    setDelayed(null);
+    setDelayedFailed(false);
+    getDelayed(from, to, inventory, channel)
+      .then((m) => {
+        if (!cancelled) setDelayed(m);
+      })
+      .catch(() => {
+        if (!cancelled) setDelayedFailed(true);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [showsFulfilment, from, to, inventory, channel, tick]);
+
+  useEffect(() => {
+    if (!showsFulfilment || !from) return;
     let cancelled = false;
     // Hide the previous view's breakdown until this one arrives, so it never sits under the wrong cards.
     setCancellations(null);
@@ -192,7 +210,7 @@ export default function SalesKpis({
     return () => {
       cancelled = true;
     };
-  }, [showsFulfilment, byActivity, from, to, inventory, channel, tick]);
+  }, [showsFulfilment, from, to, inventory, channel, tick]);
 
   const live = data?.isLive ?? false;
   const stale = data?.stale ?? false;
@@ -229,21 +247,29 @@ export default function SalesKpis({
           {/* Same rail, same control, same labels as Inventory Health — the keys
               are ITS keys on purpose, so the two pages can never word the same
               filter differently. */}
-          <div className="mt-4 flex flex-wrap items-start justify-between gap-3">
-            <FilterRail>
-              <FilterRailSegments
-                value={inventory}
-                onChange={setInventory}
-                ariaLabel={t('admin.salesKpis.inv.group', { defaultValue: 'Stock type' })}
-                options={(['all', 'real', 'virtual'] as const).map((v) => ({
-                  value: v,
-                  label: t(`admin.inventoryHealth.inv.${v}`, {
-                    defaultValue: v === 'all' ? 'All stock' : v === 'real' ? 'Real' : 'Virtual',
-                  }),
-                }))}
-              />
-              <FilterRailDivider />
-              {from && (
+          <FilterRail className="mt-4">
+            <FilterRailField label={t('admin.inventoryHealth.inv.group', { defaultValue: 'Stock' })}>
+              <select value={inventory} onChange={(e) => setInventory(e.target.value as typeof inventory)} className={RAIL_SELECT_CLASS}>
+                {(['all', 'real', 'virtual'] as const).map((v) => (
+                  <option key={v} value={v}>
+                    {t(`admin.inventoryHealth.inv.${v}`, { defaultValue: v === 'all' ? 'All stock' : v === 'real' ? 'Real' : 'Virtual' })}
+                  </option>
+                ))}
+              </select>
+            </FilterRailField>
+            <FilterRailDivider />
+            <FilterRailField label={t('admin.inventoryHealth.channel', { defaultValue: 'Channel' })}>
+              <select value={channel} onChange={(e) => setChannel(e.target.value as SalesChannel)} className={RAIL_SELECT_CLASS}>
+                {SALES_CHANNELS.map((c) => (
+                  <option key={c} value={c}>
+                    {t(`admin.salesKpis.channel.${c}`, { defaultValue: channelName(c) })}
+                  </option>
+                ))}
+              </select>
+            </FilterRailField>
+            {from && (
+              <>
+                <FilterRailDivider />
                 <DateRangePicker
                   from={from}
                   to={to}
@@ -254,35 +280,9 @@ export default function SalesKpis({
                     setTo(t2);
                   }}
                 />
-              )}
-            </FilterRail>
-            <FilterRail>
-              <FilterRailSegments
-                value={channel}
-                onChange={setChannel}
-                ariaLabel={t('admin.salesKpis.channel.group', { defaultValue: 'Channel' })}
-                options={SALES_CHANNELS.map((c) => ({
-                  value: c,
-                  label: t(`admin.salesKpis.channel.${c}`, { defaultValue: channelName(c) }),
-                }))}
-              />
-            </FilterRail>
-          </div>
-          {showsFulfilment && (
-            <div className="mt-3 flex justify-center">
-              <FilterRail>
-                <FilterRailSegments
-                  value={view}
-                  onChange={setView}
-                  ariaLabel={t('admin.salesKpis.view.group', { defaultValue: 'Count by' })}
-                  options={[
-                    { value: 'orders' as const, label: t('admin.salesKpis.view.orders', { defaultValue: 'By order date' }) },
-                    { value: 'activity' as const, label: t('admin.salesKpis.view.activity', { defaultValue: "By day's activity" }) },
-                  ]}
-                />
-              </FilterRail>
-            </div>
-          )}
+              </>
+            )}
+          </FilterRail>
         </div>
 
         {/* Status line */}
@@ -333,7 +333,9 @@ export default function SalesKpis({
                 {data.buckets
                   .filter((bucket) => !buckets || buckets.includes(bucket.key))
                   .map((bucket) => {
-                  const cards = data.metrics.filter((m) => m.bucket === bucket.key && m.available);
+                  const cards = (delayed ? [...data.metrics, delayed] : data.metrics)
+                    .filter((m) => m.bucket === bucket.key && m.available && !HIDDEN_CARDS.has(m.key))
+                    .sort((a, b) => cardRank(a.key) - cardRank(b.key));
                   if (!cards.length) return null;
                   return (
                     <section key={bucket.key}>
@@ -347,12 +349,21 @@ export default function SalesKpis({
                             metric={m}
                             accent={BUCKET_ACCENT[bucket.key]}
                             headlineLabel={headlineLabel}
+                            onDownload={m.key === 'delayed' ? () => downloadDelayedCsv(to, inventory, channel) : undefined}
                           />
                         ))}
                       </div>
                     </section>
                   );
                 })}
+              </div>
+            )}
+            {delayedFailed && (
+              <div style={CARD_SHELL} className="mt-7 text-center text-sm text-amber-800">
+                {t('admin.salesKpis.delayedFailed', { defaultValue: "Couldn't load delayed orders." })}{' '}
+                <button className="font-medium underline" onClick={() => setTick((x) => x + 1)}>
+                  {t('admin.salesKpis.retry', { defaultValue: 'Retry' })}
+                </button>
               </div>
             )}
             {from && (!buckets || buckets.includes('sales')) && (
@@ -365,9 +376,7 @@ export default function SalesKpis({
             )}
             {/* An older API sends no slices; skip the section rather than crash the page. */}
             {showsFulfilment && cancellations?.slices && (
-              <Suspense fallback={null}>
-                <CancellationSection data={cancellations} range={rangeLabel(cancellations.from, cancellations.to)} />
-              </Suspense>
+              <CancellationSection data={cancellations} range={rangeLabel(cancellations.from, cancellations.to)} />
             )}
             {showsFulfilment && cancellationsFailed && (
               <div style={CARD_SHELL} className="mt-7 text-center text-sm text-amber-800">
@@ -447,17 +456,30 @@ function SalesCard({
   metric,
   accent,
   headlineLabel,
+  onDownload,
 }: {
   metric: SalesMetric;
   accent: string;
   headlineLabel: string;
+  /** Shows a download button that saves the card's rows. */
+  onDownload?: () => Promise<void>;
 }): ReactNode {
   const { t } = useTranslation();
+  const toast = useToast();
+  const [downloading, setDownloading] = useState(false);
+  const download = (): void => {
+    if (!onDownload || downloading) return;
+    setDownloading(true);
+    onDownload()
+      .catch(() => toast.show(t('admin.salesKpis.downloadFailed', { defaultValue: "Couldn't download the file. Try again." }), 'error'))
+      .finally(() => setDownloading(false));
+  };
   if (metric.kind === 'snapshot') return <SnapshotCard metric={metric} accent={accent} />;
   const showSpark = metric.spark.some((v) => v !== 0);
   const trend = metric.trendPct;
   const muted = metric.value == null || trend == null;
   const up = (trend ?? 0) >= 0;
+  const good = LOWER_IS_BETTER.has(metric.key) ? !up : up;
 
   return (
     <div style={{ ...CARD_SHELL, display: 'flex', flexDirection: 'column' }}>
@@ -469,12 +491,24 @@ function SalesCard({
             {metric.label}
           </span>
           <InfoDot text={metric.description} />
+          {onDownload && (
+            <button
+              type="button"
+              onClick={download}
+              disabled={downloading}
+              aria-label={t('admin.salesKpis.download', { defaultValue: 'Download' })}
+              title={t('admin.salesKpis.download', { defaultValue: 'Download' })}
+              className="flex-none text-neutral-400 transition hover:text-neutral-700 disabled:animate-pulse"
+            >
+              <Download size={14} />
+            </button>
+          )}
         </div>
         <span
           className="inline-flex flex-none items-center gap-1 rounded-md px-2 py-1 text-xs font-bold"
           style={{
-            background: muted ? '#f3f4f6' : up ? 'rgba(15,122,82,0.10)' : 'rgba(196,50,42,0.10)',
-            color: muted ? '#9ca3af' : up ? '#0f7a52' : '#c4322a',
+            background: muted ? '#f3f4f6' : good ? 'rgba(15,122,82,0.10)' : 'rgba(196,50,42,0.10)',
+            color: muted ? '#9ca3af' : good ? '#0f7a52' : '#c4322a',
           }}
         >
           {muted ? '–' : up ? '▲' : '▼'} {muted ? '—' : `${Math.abs(trend ?? 0).toFixed(1)}%`}
@@ -496,7 +530,11 @@ function SalesCard({
         {formatValue(metric.value, metric.format)}
       </div>
       <div className="mt-1.5 text-xs font-semibold text-neutral-400">
-        {metric.fromDay ? rangeLabel(metric.fromDay, metric.toDay ?? metric.fromDay) : headlineLabel}
+        {metric.asOf
+          ? t('admin.salesKpis.asOf', { defaultValue: 'As of {{time}}', time: dayTimeLabel(metric.asOf) })
+          : metric.fromDay
+            ? rangeLabel(metric.fromDay, metric.toDay ?? metric.fromDay)
+            : headlineLabel}
       </div>
       {metric.breakdown?.length ? (
         <div className="mt-1 text-xs font-semibold tabular-nums text-neutral-600">

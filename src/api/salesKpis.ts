@@ -35,6 +35,8 @@ export interface SalesMetric {
   /** Days the value actually covers, when narrower than the range asked for. */
   fromDay?: string;
   toDay?: string;
+  /** ISO time of the EasyEcom pull the value reads, when the range reaches today. */
+  asOf?: string;
 }
 
 export interface SalesBucketInfo {
@@ -129,21 +131,35 @@ export function getCancellations(
     .then((res) => res.data);
 }
 
-/** The Fulfilment page's "By day's activity" view. */
-export interface FulfilmentActivity {
-  metrics: SalesMetric[];
-  cancellations: CancellationSection;
+/** Saves the Delayed card's orders at the end of `to` as a CSV. */
+export async function downloadDelayedCsv(
+  to: string,
+  inventory: SalesInventoryView = 'all',
+  channel: SalesChannel = 'all',
+): Promise<void> {
+  const res = await apiClient.get<Blob>('/api/sales-kpis/delayed.csv', {
+    params: rangeParams(to, to, inventory, channel),
+    responseType: 'blob',
+  });
+  const url = URL.createObjectURL(res.data);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `delayed-${to}.csv`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
 }
 
-/** GET /api/sales-kpis/activity — what happened on each day in [from, to], whatever day the order was placed. */
-export function getFulfilmentActivity(
+/** GET /api/sales-kpis/delayed — the Delayed card: orders not yet dispatched that missed their deadline at the end of `to`. */
+export function getDelayed(
   from: string,
   to: string,
   inventory: SalesInventoryView = 'all',
   channel: SalesChannel = 'all',
-): Promise<FulfilmentActivity> {
+): Promise<SalesMetric> {
   return apiClient
-    .get<FulfilmentActivity>('/api/sales-kpis/activity', { params: rangeParams(from, to, inventory, channel) })
+    .get<SalesMetric>('/api/sales-kpis/delayed', { params: rangeParams(from, to, inventory, channel) })
     .then((res) => res.data);
 }
 

@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { ArrowRight, ArrowUpRight } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Drawer } from '@/components/ui/drawer';
+import { RAIL_SELECT_CLASS } from '@/components/ui/filter-rail';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { Textarea } from '@/components/ui/textarea';
 import { Button } from '@/components/ui/button';
@@ -201,21 +202,20 @@ export function StyleDetailPanel({
                 : undefined
             }
           >
-            <div role="group" aria-label={t('admin.inventoryHealth.panel.channel', { defaultValue: 'Channel' })} className="mb-3 flex flex-wrap gap-1">
-              {SALES_CHANNELS.map((c) => (
-                <button
-                  key={c}
-                  type="button"
-                  aria-pressed={channel === c}
-                  onClick={() => onChannelChange(c)}
-                  className={`rounded-md px-2.5 py-1 text-xs font-semibold transition ${
-                    channel === c ? 'bg-[var(--color-primary)] text-[var(--color-primary-foreground)]' : 'bg-neutral-100 text-neutral-600 hover:bg-neutral-200'
-                  }`}
-                >
-                  {t(`admin.salesKpis.channel.${c}`, { defaultValue: c === 'all' ? 'All' : channelName(c) })}
-                </button>
-              ))}
-            </div>
+            <label className="mb-3 flex items-center gap-1.5 text-[13px] font-medium text-[var(--color-muted-foreground)]">
+              {t('admin.inventoryHealth.panel.channel', { defaultValue: 'Channel' })}
+              <select
+                value={channel}
+                onChange={(e) => onChannelChange(e.target.value as SalesChannel)}
+                className={`${RAIL_SELECT_CLASS} border border-neutral-200`}
+              >
+                {SALES_CHANNELS.map((c) => (
+                  <option key={c} value={c}>
+                    {t(`admin.salesKpis.channel.${c}`, { defaultValue: channelName(c) })}
+                  </option>
+                ))}
+              </select>
+            </label>
             <div className="overflow-x-auto">
               <table className="w-full text-right tabular-nums">
                 <thead className="text-[11px] uppercase tracking-wide text-neutral-500">
