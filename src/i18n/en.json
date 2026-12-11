@@ -1424,6 +1424,10 @@
         "parked": "On hold",
         "my_work": "My work"
       },
+      "flowFilter": {
+        "colour": "Colour",
+        "relive": "Relive"
+      },
       "statusFilter": {
         "draft": "Draft",
         "in_sampling": "In sampling",

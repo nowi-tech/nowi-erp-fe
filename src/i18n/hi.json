@@ -862,6 +862,10 @@
         "live": "लाइव",
         "my_work": "मेरा काम"
       },
+      "flowFilter": {
+        "colour": "रंग",
+        "relive": "रीलाइव"
+      },
       "statusFilter": {
         "draft": "ड्राफ्ट",
         "in_sampling": "सैंपलिंग में",
