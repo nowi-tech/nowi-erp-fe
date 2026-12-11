@@ -215,6 +215,8 @@ export interface InventoryHealthParams {
   /** A search also matches older versions, paused and disabled styles (within the lens). */
   includeHidden?: boolean;
   channel?: SalesChannel;
+  /** A stock card narrowing the tab: out | cut | critical. */
+  card?: string | null;
 }
 
 /** GET /api/inventory-health — one page of the per-size stockout forecast.
@@ -226,6 +228,7 @@ export function getInventoryHealth(params: InventoryHealthParams = {}): Promise<
   if (params.skip != null) q.skip = String(params.skip);
   if (params.limit != null) q.limit = String(params.limit);
   if (params.filter && params.filter !== 'all') q.filter = params.filter;
+  if (params.card) q.card = params.card;
   if (params.inventory && params.inventory !== 'all') q.inventory = params.inventory;
   if (params.search) q.search = params.search;
   if (params.category) q.category = params.category;

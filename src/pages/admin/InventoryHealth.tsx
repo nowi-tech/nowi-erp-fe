@@ -80,10 +80,9 @@ const AGE: Record<Exclude<Aging, 'active'>, { label: string; dot: string }> = {
 };
 
 /** Sorts the dropdown offers; Stock, Cover, DRR and Returns are column headers too. `null` = most urgent first. */
-type SortKey = 'units' | 'revenue' | 'stock' | 'cover' | 'drr' | 'returns' | 'newest';
-const SORT_KEYS: SortKey[] = ['units', 'revenue', 'stock', 'cover', 'drr', 'returns', 'newest'];
+type SortKey = 'revenue' | 'stock' | 'cover' | 'drr' | 'returns' | 'newest';
+const SORT_KEYS: SortKey[] = ['revenue', 'stock', 'cover', 'drr', 'returns', 'newest'];
 const SORT_LABEL: Record<SortKey, string> = {
-  units: 'Best seller',
   revenue: 'Revenue',
   stock: 'Stock',
   cover: 'Cover',
@@ -95,8 +94,9 @@ const SORT_LABEL: Record<SortKey, string> = {
 const firstDir = (k: SortKey): 'asc' | 'desc' => (k === 'cover' ? 'asc' : 'desc');
 
 const TABS: FilterKey[] = ['all', 'best', 'slow', 'dead', 'paused', 'disabled'];
-/** The three stock cards are filters too; one card or tab is active at a time. */
+/** The three stock cards narrow the open tab (Bestsellers + Out of stock = bestsellers that are out). */
 const CARD_FILTERS = ['out', 'cut', 'critical'] as const;
+type CardKey = (typeof CARD_FILTERS)[number];
 const CARD_LABEL = { out: 'Out of stock', cut: 'Cut size', critical: 'Critical' } as const;
 const CARD_COUNT = { out: 'outOfStock', cut: 'cutSize', critical: 'critical' } as const;
 const TAB_LABEL: Partial<Record<FilterKey, string>> = {
@@ -229,7 +229,10 @@ export default function InventoryHealth(): ReactNode {
     [setSearchParams],
   );
   const tabParam = searchParams.get('tab') as FilterKey | null;
-  const filter: FilterKey = tabParam && [...TABS, ...CARD_FILTERS].includes(tabParam as never) ? tabParam : 'all';
+  const filter: FilterKey = tabParam && TABS.includes(tabParam) ? tabParam : 'all';
+  // An old link with the card in `tab` (?tab=out) still opens that card.
+  const cardParam = searchParams.get('card') ?? tabParam;
+  const card: CardKey | null = CARD_FILTERS.find((c) => c === cardParam) ?? null;
   const stockParam = searchParams.get('stock');
   const inventory: InventoryView = stockParam === 'real' || stockParam === 'virtual' ? stockParam : 'all';
   const channelParam = searchParams.get('channel') as SalesChannel | null;
@@ -252,9 +255,10 @@ export default function InventoryHealth(): ReactNode {
   // An emptied box applies at once; only typing waits for the debounce.
   const debouncedSearch = searchText ? typedSearch : '';
   const selectFilter = (f: FilterKey): void => {
-    setUrl({ tab: f === 'all' ? null : f });
+    setUrl({ tab: f === 'all' ? null : f, card });
     setSearchText('');
   };
+  const selectCard = (c: CardKey): void => setUrl({ card: card === c ? null : c, tab: filter === 'all' ? null : filter });
   const { user } = useAuth();
   const canDisable = hasAnyRole(user, STYLE_DISABLE_ROLES);
   const canCreateErp = hasAnyRole(user, APPROVER_ROLES);
@@ -312,12 +316,14 @@ export default function InventoryHealth(): ReactNode {
         sortDir,
         includeHidden: true,
         channel,
+        card,
       }),
-    [windowActive, dateFrom, dateTo, filter, inventory, debouncedSearch, category, sortKey, sortDir, channel],
+    [windowActive, dateFrom, dateTo, filter, card, inventory, debouncedSearch, category, sortKey, sortDir, channel],
   );
 
-  // The counts depend only on the stock view, window and channel; a tab, search or sort change keeps them.
+  // Tab counts depend on the stock view, window and channel; the four cards also on the tab and category.
   const kpiScope = `${inventory}|${days}|${channel}`;
+  const cardScope = `${kpiScope}|${filter}|${category}`;
   const [kpiScopeLoaded, setKpiScopeLoaded] = useState('');
 
   // Discard out-of-order responses when the query changes mid-flight.
@@ -363,7 +369,7 @@ export default function InventoryHealth(): ReactNode {
         setTotal(d.total);
         setKpis(d.kpis);
         setUnmatched(d.bestsellerUnmatched ?? []);
-        setKpiScopeLoaded(kpiScope);
+        setKpiScopeLoaded(cardScope);
         setCategories(d.categories);
         setTrendDates(d.trendDates);
         setSyncedAt(d.syncedAt);
@@ -376,7 +382,7 @@ export default function InventoryHealth(): ReactNode {
       .finally(() => {
         if (reqRef.current === my) setLoading(false);
       });
-  }, [load, reloadTick, kpiScope]);
+  }, [load, reloadTick, cardScope]);
 
   // A button changed some styles: update their cards in place, then refresh only the counts.
   const patchStyles = (keys: string[], patch: Partial<InventoryStyle>, leaves: boolean): void => {
@@ -582,8 +588,9 @@ export default function InventoryHealth(): ReactNode {
     }
   };
 
-  // A count belongs to the stock view + window that produced it; blank only while those change.
-  const countsFresh = !loading || kpiScopeLoaded === kpiScope;
+  // A count is blank only while the scope that produced it changes.
+  const countsFresh = !loading || kpiScopeLoaded.startsWith(`${kpiScope}|`);
+  const cardsFresh = !loading || kpiScopeLoaded === cardScope;
   const shown = (n: number): number | undefined => (countsFresh ? n : undefined);
   const tabCount: Partial<Record<FilterKey, number>> = kpis
     ? { all: kpis.totalStyles, best: kpis.bestsellers, slow: kpis.slow, dead: kpis.dead, paused: kpis.paused, disabled: kpis.disabled }
@@ -720,16 +727,16 @@ export default function InventoryHealth(): ReactNode {
           </>
         ) : kpis ? (
           <>
-            {/* The three stock cards are filters; Units sold follows Channel and Duration. */}
+            {/* Cards count the open tab + category; the three stock cards also narrow it. */}
             <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
               {CARD_FILTERS.map((f) => (
                 <StatCard
                   key={f}
                   label={t(`admin.inventoryHealth.chip.${f}`, { defaultValue: CARD_LABEL[f] })}
-                  value={countsFresh ? kpis[CARD_COUNT[f]] : null}
+                  value={cardsFresh ? kpis[CARD_COUNT[f]] : null}
                   dot={f === 'cut' ? AMBER : RED}
-                  active={filter === f}
-                  onClick={() => selectFilter(filter === f ? 'all' : f)}
+                  active={card === f}
+                  onClick={() => selectCard(f)}
                   t={t}
                 />
               ))}
@@ -739,8 +746,8 @@ export default function InventoryHealth(): ReactNode {
                   channel: channelLabel(channel),
                   n: days,
                 })}
-                value={countsFresh ? (kpis.unitsSold ?? 0) : null}
-                trend={countsFresh ? <TrendArrow now={kpis.unitsSold ?? 0} before={kpis.prevUnitsSold ?? 0} t={t} /> : undefined}
+                value={cardsFresh ? (kpis.unitsSold ?? 0) : null}
+                trend={cardsFresh ? <TrendArrow now={kpis.unitsSold ?? 0} before={kpis.prevUnitsSold ?? 0} t={t} /> : undefined}
               />
             </div>
             {unmatched.length > 0 && (
@@ -1315,9 +1322,8 @@ function Cell({
   );
 }
 
-/** KPI card. The three urgency cards are clickable filters (active = ring +
- *  emphasised border) that toggle the same `filter` state as the lens tabs; the
- *  "to make" roll-up is informational (no onClick). Counts are inventory-scoped. */
+/** KPI card. The three stock cards toggle a filter on top of the open tab (active = ring +
+ *  emphasised border); Units sold is informational. Counts follow the tab and category. */
 function StatCard({
   label,
   value,
