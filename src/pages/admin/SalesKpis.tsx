@@ -159,7 +159,7 @@ export default function SalesKpis({
       .then((d) => {
         if (cancelled || queryRef.current !== my) return;
         setData(d);
-        if (!from) {
+        if (!from || !to) {
           setFrom(d.from);
           setTo(d.to);
         }
@@ -178,7 +178,7 @@ export default function SalesKpis({
   }, [from, to, inventory, channel, tick]);
 
   useEffect(() => {
-    if (!showsFulfilment || !from) return;
+    if (!showsFulfilment || !from || !to) return;
     let cancelled = false;
     setDelayed(null);
     setDelayedFailed(false);
@@ -195,7 +195,7 @@ export default function SalesKpis({
   }, [showsFulfilment, from, to, inventory, channel, tick]);
 
   useEffect(() => {
-    if (!showsFulfilment || !from) return;
+    if (!showsFulfilment || !from || !to) return;
     let cancelled = false;
     // Hide the previous view's breakdown until this one arrives, so it never sits under the wrong cards.
     setCancellations(null);
@@ -215,7 +215,19 @@ export default function SalesKpis({
   const live = data?.isLive ?? false;
   const stale = data?.stale ?? false;
   // How far the data reaches, not when the file was uploaded.
-  const through = data?.dataThrough ? dayLabel(data.dataThrough) : null;
+  const through = !data?.dataThrough
+    ? null
+    : data.dataThrough === today
+      ? t('admin.salesKpis.todaySoFar', { defaultValue: 'today (so far)' })
+      : dayLabel(data.dataThrough);
+  // A range still ending on the last day with data moves to the new channel's last day; a range you picked stays.
+  const pickChannel = (c: SalesChannel): void => {
+    if (data?.dataThrough && to === data.dataThrough) {
+      if (from === to) setFrom('');
+      setTo('');
+    }
+    setChannel(c);
+  };
   const syncedRel = relativeTime(data?.lastSyncedAt);
   const syncedAbs = absTime(data?.lastSyncedAt);
   const synced = syncedAbs
@@ -259,7 +271,7 @@ export default function SalesKpis({
             </FilterRailField>
             <FilterRailDivider />
             <FilterRailField label={t('admin.inventoryHealth.channel', { defaultValue: 'Channel' })}>
-              <select value={channel} onChange={(e) => setChannel(e.target.value as SalesChannel)} className={RAIL_SELECT_CLASS}>
+              <select value={channel} onChange={(e) => pickChannel(e.target.value as SalesChannel)} className={RAIL_SELECT_CLASS}>
                 {SALES_CHANNELS.map((c) => (
                   <option key={c} value={c}>
                     {t(`admin.salesKpis.channel.${c}`, { defaultValue: channelName(c) })}
@@ -267,7 +279,7 @@ export default function SalesKpis({
                 ))}
               </select>
             </FilterRailField>
-            {from && (
+            {from && to && (
               <>
                 <FilterRailDivider />
                 <DateRangePicker
@@ -365,7 +377,7 @@ export default function SalesKpis({
                 })}
               </div>
             )}
-            {from && (!buckets || buckets.includes('sales')) && (
+            {from && to && (!buckets || buckets.includes('sales')) && (
               <TopItemsTable from={from} to={to} inventory={inventory} channel={channel} tick={tick} />
             )}
             {showsFulfilment && !cancellations && !cancellationsFailed && (
