@@ -106,7 +106,6 @@ export function StyleDetailPanel({
   const reasonTotal = (details?.reasons ?? []).reduce((n, r) => n + r.count, 0);
   const groupCount = (g: Group): number =>
     (details?.reasons ?? []).filter((r) => r.group === g).reduce((a, r) => a + r.count, 0);
-  const fabric = style?.fabric ?? null;
   const groupLabel: Record<(typeof GROUPS)[number], string> = {
     fit: t('admin.inventoryHealth.panel.groupFit', { defaultValue: 'Fit / size' }),
     looks: t('admin.inventoryHealth.panel.groupLooks', { defaultValue: 'Looks different' }),
@@ -347,41 +346,6 @@ export function StyleDetailPanel({
             )}
           </Section>
 
-          {fabric && (
-          <Section title={t('admin.inventoryHealth.panel.fabric', { defaultValue: 'Fabric' })}>
-            {(
-              <div className="space-y-1 text-neutral-700">
-                <p className="font-semibold">
-                  {fabric.fabricName} · {fabric.colourName}
-                  {fabric.check && <FabricPill state={fabric.check.state} className="ml-2" />}
-                </p>
-                <p>
-                  {t('admin.inventoryHealth.panel.perPiece', {
-                    defaultValue: '{{n}} m per piece, from the last lot',
-                    n: fabric.perPiece,
-                  })}
-                </p>
-                {fabric.check ? (
-                  <p>
-                    {t('admin.inventoryHealth.panel.fabricNeed', {
-                      defaultValue: 'Needs {{needed}} {{unit}} for {{make}} pieces · {{free}} free · {{onOrder}} on order',
-                      unit: !fabric.unit || fabric.unit === 'meter' ? t('admin.inventoryHealth.panel.metres', { defaultValue: 'm' }) : fabric.unit,
-                      needed: fabric.check.needed,
-                      make: style.makeTotal,
-                      free: fabric.check.free,
-                      onOrder: fabric.check.onOrder,
-                    })}
-                    {fabric.check.nextExpectedDate &&
-                      t('admin.inventoryHealth.panel.fabricNext', { defaultValue: ' · next due {{d}}', d: dayLabel(fabric.check.nextExpectedDate.slice(0, 10)) })}
-                  </p>
-                ) : (
-                  <p className="text-neutral-500">{t('admin.inventoryHealth.panel.nothingToMake', { defaultValue: 'Nothing to make right now.' })}</p>
-                )}
-              </div>
-            )}
-          </Section>
-          )}
-
           <Section title={t('admin.inventoryHealth.panel.remarks', { defaultValue: 'Remarks' })}>
             {canRemark && (
               <>
@@ -464,11 +428,6 @@ function Section({ title, tail, children }: { title: string; tail?: string; chil
 }
 
 export type Tone = 'good' | 'warn' | 'bad';
-export const TONE_CHIP: Record<Tone, string> = {
-  good: 'border-emerald-200 bg-emerald-50 text-emerald-700',
-  warn: 'border-amber-200 bg-amber-50 text-amber-700',
-  bad: 'border-red-200 bg-red-50 text-red-700',
-};
 export const TONE_TEXT: Record<Tone, string> = { good: 'text-emerald-600', warn: 'text-amber-600', bad: 'text-red-600' };
 
 /** Return % bands: under 30 fine, 30–50 watch, 50+ a problem. */
@@ -476,25 +435,9 @@ export function returnTone(rate: number): Tone {
   return rate >= 50 ? 'bad' : rate >= 30 ? 'warn' : 'good';
 }
 
-const FABRIC_TONE = { enough: TONE_CHIP.good, low: TONE_CHIP.warn, short: TONE_CHIP.bad } as const;
 const GROUP_BAR: Record<(typeof GROUPS)[number], string> = {
   fit: 'bg-red-400',
   looks: 'bg-violet-400',
   quality: 'bg-amber-400',
   other: 'bg-neutral-300',
 };
-
-/** Enough / Low / Short for the style's make qty. */
-export function FabricPill({ state, className = '' }: { state: keyof typeof FABRIC_TONE; className?: string }): ReactNode {
-  const { t } = useTranslation();
-  const label = {
-    enough: t('admin.inventoryHealth.fabric.enough', { defaultValue: 'Fabric enough' }),
-    low: t('admin.inventoryHealth.fabric.low', { defaultValue: 'Fabric low' }),
-    short: t('admin.inventoryHealth.fabric.short', { defaultValue: 'Fabric short' }),
-  }[state];
-  return (
-    <span className={`inline-flex items-center rounded-full border px-1.5 py-0.5 text-[10px] font-semibold ${FABRIC_TONE[state]} ${className}`}>
-      {label}
-    </span>
-  );
-}

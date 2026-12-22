@@ -66,12 +66,19 @@ export interface StyleRemark {
   createdAt: string;
 }
 
+/** Production's Suggested list only. */
 export interface StyleFabric {
+  fabricColourId: number;
   fabricName: string;
   colourName: string;
   unit: string | null;
-  perPiece: number;
-  /** Null when there is nothing to make. */
+  /** Metres; null when no past lot shows a rate. */
+  perPiece: number | null;
+  /** Metres for the whole suggested run. */
+  estimate: number | null;
+  /** Pieces of the run the free fabric is enough for. */
+  covers: number | null;
+  /** Null when the need isn't known. */
   check: {
     state: 'enough' | 'low' | 'short';
     needed: number;
@@ -132,7 +139,7 @@ export interface InventoryStyle {
   isNew: boolean;
   sizes: InventorySize[];
   returns?: ReturnCounts;
-  /** Page rows only: null = no lot with fabric + estimate on record. */
+  /** Suggested only: null = no fabric on record for the style. */
   fabric?: StyleFabric | null;
   latestRemark?: StyleRemark | null;
   /** Units and revenue per channel; cancelled lines left out. */

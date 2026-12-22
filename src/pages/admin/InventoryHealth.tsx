@@ -5,7 +5,7 @@ import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { RefreshCw, ArrowUp, ArrowDown, Minus, Copy, Check, TriangleAlert } from 'lucide-react';
 import { apiErrorMessage } from '@/api/apiClient';
 import { MyntraUploadButton } from '@/components/admin/MyntraUploadButton';
-import { FabricPill, StyleDetailPanel, returnTone, TONE_TEXT } from '@/components/admin/StyleDetailPanel';
+import { StyleDetailPanel, returnTone, TONE_TEXT } from '@/components/admin/StyleDetailPanel';
 import { SearchInput } from '@/components/ui/search-input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useToast } from '@/components/ui/toast';
@@ -1139,7 +1139,6 @@ function StyleGroup({
                 </button>
               );
             })()}
-            {style.fabric?.check && <FabricPill state={style.fabric.check.state} />}
             <ChannelChips links={style.marketplaceLinks} />
           </div>
         </div>

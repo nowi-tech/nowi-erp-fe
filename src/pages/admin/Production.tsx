@@ -477,6 +477,9 @@ export default function Production() {
   // Re-read the rows on screen without the skeleton; a failure keeps what's shown.
   const refresh = async () => {
     if (loading || error || busy || builderOpen || loadingMoreRef.current) return;
+    await reread();
+  };
+  const reread = async () => {
     const my = reqRef.current;
     const edit = editRef.current;
     const pages = Math.max(1, Math.ceil(loaded / PAGE_SIZE));
@@ -601,6 +604,8 @@ export default function Production() {
       origin: 'forecast',
       styleKey: style.styleKey,
       styleId: style.linkedStyleId ?? undefined,
+      fabricColourId: style.fabric?.fabricColourId,
+      fabricEstimate: style.fabric?.estimate ?? undefined,
       items: needing.map((z) => ({
         sku: z.sku,
         size: z.size,
@@ -712,6 +717,8 @@ export default function Production() {
         // One row fewer on the server too, so the next page doesn't skip one.
         setLoaded((l) => Math.max(0, l - 1));
         setTotal((n) => Math.max(0, n - 1));
+        // The dropped style's fabric goes to the ones below it.
+        if (parked) void reread().catch(() => undefined);
       } else {
         void loadRef.current(); // the list changed mid-save and may predate it
       }
@@ -1236,7 +1243,7 @@ function ToStartTable({
   // is content-sized. gap-6 before nothing extra — actions get their own left
   // padding so the red Cover isn't crowding the button.
   const ROW =
-    'grid grid-cols-[22px_40px_minmax(220px,1.6fr)_1fr_1fr_1fr_1fr_1fr_264px] items-center gap-5 px-4 min-w-[1080px]';
+    'grid grid-cols-[22px_40px_minmax(220px,1.6fr)_1fr_1fr_1fr_1fr_1fr_minmax(130px,1.2fr)_264px] items-center gap-5 px-4 min-w-[1230px]';
 
   if (styles.length === 0) {
     return (
@@ -1262,6 +1269,7 @@ function ToStartTable({
         <span className={`text-right ${head}`}>{t('admin.production.drr', { defaultValue: 'DRR/d' })}</span>
         <span className={`text-right ${head}`}>{t('admin.production.toMake', { defaultValue: 'To make' })}</span>
         <span className={`text-right ${head}`}>{t('admin.production.cover', { defaultValue: 'Cover' })}</span>
+        <span className={head}>{t('admin.production.fabric', { defaultValue: 'Fabric' })}</span>
         <span />
       </div>
 
@@ -1321,6 +1329,26 @@ function ToStartTable({
               >
                 {covers.length > 0 ? `${Math.min(...covers).toFixed(1)}d` : '\u2014'}
               </div>
+              <div className="min-w-0 text-xs">
+                {s.fabric ? (
+                  <>
+                    <TruncText text={s.fabric.fabricName} />
+                    <TruncText text={s.fabric.colourName} className="text-[var(--color-muted-foreground)]" />
+                    {s.fabric.check && <FabricCheckText check={s.fabric.check} unit={s.fabric.unit} compact />}
+                    {s.fabric.check?.state === 'short' && (
+                      <div className="text-[var(--color-muted-foreground)]">
+                        {t('admin.production.fabricCovers', {
+                          defaultValue: 'covers {{n}} of {{total}}',
+                          n: s.fabric.covers ?? 0,
+                          total: s.makeTotal,
+                        })}
+                      </div>
+                    )}
+                  </>
+                ) : (
+                  <span className="text-[var(--color-muted-foreground)]">{'\u2014'}</span>
+                )}
+              </div>
               <div className="flex items-center justify-end gap-2 pl-2">
                 {canWrite && parked && (
                   <Button
@@ -1366,6 +1394,11 @@ function ToStartTable({
 
             {isOpen && (
               <div className="border-t border-[var(--color-border)] bg-[var(--color-surface-2)]/40 px-4 py-3 pl-14">
+                {s.fabric?.check && (
+                  <div className="mb-2">
+                    <FabricCheckText check={s.fabric.check} unit={s.fabric.unit} />
+                  </div>
+                )}
                 <div className="max-w-full overflow-x-auto">
                   <table className="w-full text-[13px]">
                     <thead>
