@@ -56,6 +56,7 @@ export default function StageQtyDialog({
     : t('admin.production.stage.cutting', { defaultValue: 'Cutting' });
   // The server refuses a cut with no fabric; a relabel uses none.
   const noFabric = !relabel && batch.fabric == null;
+  const fabricIssued = (batch.fabric?.issued ?? 0) > 0;
 
   return (
     <Dialog
@@ -118,12 +119,12 @@ export default function StageQtyDialog({
         </>
       }
     >
-      {/* A lot with fabric planned is cut, never relabeled. */}
+      {/* Relabeling drops planned fabric, but fabric already issued must come back first. */}
       <label
         className="mb-4 flex cursor-pointer items-center gap-2 text-sm font-medium has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-60"
         title={
-          batch.fabric != null
-            ? t('admin.production.relabelHasFabric', { defaultValue: 'This lot has fabric planned.' })
+          fabricIssued
+            ? t('admin.production.relabelFabricIssued', { defaultValue: 'Fabric is issued to this lot. Return it first.' })
             : undefined
         }
       >
@@ -131,7 +132,7 @@ export default function StageQtyDialog({
           type="checkbox"
           className="h-4 w-4 accent-[var(--color-primary)]"
           checked={relabel}
-          disabled={batch.fabric != null}
+          disabled={fabricIssued}
           onChange={(e) => setRelabel(e.target.checked)}
         />
         {t('admin.production.relabel', { defaultValue: 'Relabeling' })}
