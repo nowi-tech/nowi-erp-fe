@@ -318,6 +318,8 @@ export interface CreateBatchBody {
   tailorId?: number;
   /** Fabric colour the lot is cut from — required to send straight to the floor. */
   fabricColourId?: number;
+  /** Metres for the whole lot. */
+  fabricEstimate?: number;
   /** Fabric used for a lot opening on the floor; comes off stock. */
   fabricUsed?: number;
   notes?: string;
