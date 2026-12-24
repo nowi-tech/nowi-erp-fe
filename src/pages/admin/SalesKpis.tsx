@@ -7,7 +7,7 @@ import { DateRangePicker } from '@/components/ui/DateRangePicker';
 import { setPickedRange, usePickedRange } from '@/lib/salesRange';
 import CancellationSection from '@/components/admin/CancellationSection';
 import { FilterRail, FilterRailDivider, FilterRailField, RAIL_SELECT_CLASS } from '@/components/ui/filter-rail';
-import { dayLabel, dayTimeLabel, todayISO } from '@/lib/date';
+import { absTime, dayLabel, dayTimeLabel, relativeTime, todayISO } from '@/lib/date';
 import { useToast } from '@/components/ui/toast';
 import { MyntraUploadButton } from '@/components/admin/MyntraUploadButton';
 import { CARD_SHELL, DISPLAY, SANS, Sparkline } from '@/components/admin/kpiPrimitives';
@@ -44,11 +44,11 @@ const HIDDEN_CARDS = new Set(['toDispatch', 'dispatched']);
 /** Cards that lead their section, in this order; the rest keep the API's order. */
 const FIRST_CARDS = ['delayed', 'failedHandover'];
 /** Cards where a fall is the good news, so their trend chip reads green going down. */
-const LOWER_IS_BETTER = new Set(['delayed', 'failedHandover', 'customerCancelled', 'platformCancelled', 'tatBreached', 'rto', 'rtv']);
+const LOWER_IS_BETTER = new Set(['delayed', 'failedHandover', 'customerCancelled', 'platformCancelled', 'tatBreached', 'rto', 'rtv', 'rtoRtvValue']);
 
 const cardRank = (key: string): number => (FIRST_CARDS.includes(key) ? FIRST_CARDS.indexOf(key) : FIRST_CARDS.length);
 
-const BUCKET_ACCENT: Record<SalesBucket, string> = {
+export const BUCKET_ACCENT: Record<SalesBucket, string> = {
   sales: '#3b5bdb',
   fulfilment: '#e8590c',
 };
@@ -63,46 +63,8 @@ function formatValue(v: number | null, format: SalesFormat): string {
 }
 
 /** "3 Sept" for one day, "17 Aug – 15 Sept" for a range. */
-function rangeLabel(from: string, to: string): string {
+export function rangeLabel(from: string, to: string): string {
   return from === to ? dayLabel(from) : `${dayLabel(from)} – ${dayLabel(to)}`;
-}
-
-/** "5 min ago" style relative label for the last sync. */
-function relativeTime(iso: string | null | undefined): string | null {
-  if (!iso) return null;
-  const then = new Date(iso).getTime();
-  if (Number.isNaN(then)) return null;
-  const secs = Math.max(0, Math.round((Date.now() - then) / 1000));
-  if (secs < 60) return 'just now';
-  const mins = Math.round(secs / 60);
-  if (mins < 60) return `${mins} min ago`;
-  const hrs = Math.round(mins / 60);
-  if (hrs < 24) return `${hrs}h ago`;
-  return `${Math.round(hrs / 24)}d ago`;
-}
-
-/** Absolute clock label for the last sync, e.g. "3 Jul, 3:39 AM". Anchors exactly
- *  "as of when" the data is (relativeTime alone gets vague past ~a day). Users are
- *  in India, so this must read in IST no matter the viewer's browser timezone. */
-function absTime(iso: string | null | undefined): string | null {
-  if (!iso) return null;
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return null;
-  // Pin to IST so a viewer whose browser is on another timezone still reads the
-  // Indian clock. Date part mirrors dayLabel()'s en-GB "03 Jul"; en-US time gives
-  // the "3:39 AM" (uppercase meridiem) form.
-  const date = d.toLocaleDateString('en-GB', {
-    timeZone: 'Asia/Kolkata',
-    day: '2-digit',
-    month: 'short',
-  });
-  const time = d.toLocaleTimeString('en-US', {
-    timeZone: 'Asia/Kolkata',
-    hour: 'numeric',
-    minute: '2-digit',
-    hour12: true,
-  });
-  return `${date}, ${time}`;
 }
 
 /** One Sales-analytics page: the same cards + Refresh, filtered to a section.
@@ -468,7 +430,7 @@ function SnapshotCard({ metric, accent }: { metric: SalesMetric; accent: string 
   );
 }
 
-function SalesCard({
+export function SalesCard({
   metric,
   accent,
   headlineLabel,

@@ -1,23 +1,26 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ExternalLink } from 'lucide-react';
+import { ExternalLink, RefreshCw } from 'lucide-react';
 import { Skeleton } from '@/components/ui/skeleton';
 import { apiErrorMessage } from '@/api/apiClient';
-import { getOrr, type OrrCounts, type OrrRow, type OrrSummary } from '@/api/salesKpis';
-import { dayTimeLabel, todayISO } from '@/lib/date';
+import { getOrr, refreshOrr, type OrrCounts, type OrrRow, type OrrSummary } from '@/api/salesKpis';
+import { absTime, dayLabel, relativeTime, todayISO } from '@/lib/date';
+import { useToast } from '@/components/ui/toast';
 import { setPickedRange, usePickedRange } from '@/lib/salesRange';
 import { DateRangePicker } from '@/components/ui/DateRangePicker';
-import { CARD_SHELL, DISPLAY, SANS, Sparkline, fmt } from '@/components/admin/kpiPrimitives';
+import { CARD_SHELL, DISPLAY, SANS, fmt } from '@/components/admin/kpiPrimitives';
+import { BUCKET_ACCENT, SalesCard, rangeLabel } from '@/pages/admin/SalesKpis';
 
 const pct = (part: number, c: OrrCounts) => (c.units ? (part / c.units) * 100 : 0);
 const pctText = (part: number, c: OrrCounts) => `${fmt(pct(part, c))}%`;
-const rupees = (n: number) => `₹${n.toLocaleString('en-IN', { maximumFractionDigits: 0 })}`;
 
 export default function Orr(): ReactNode {
   const { t } = useTranslation();
   const [loaded, setLoaded] = useState<OrrSummary | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [tick, setTick] = useState(0);
+  const [refreshing, setRefreshing] = useState(false);
+  const toast = useToast();
   // Shared with Sales KPIs and Fulfilment; empty until picked = the last day with orders.
   const shared = usePickedRange();
   const [from, setFrom] = useState(shared.from);
@@ -48,7 +51,28 @@ export default function Orr(): ReactNode {
 
   // Figures for other dates are never shown under these: a new range waits on its own answer.
   const data = loaded && (!from || (loaded.from === from && loaded.to === to)) ? loaded : null;
-  const dates = data?.daily.map((d) => d.date) ?? [];
+  const loading = !data && !error;
+  const through = !data?.dataThrough
+    ? null
+    : data.dataThrough === todayISO()
+      ? t('admin.salesKpis.todaySoFar', { defaultValue: 'today (so far)' })
+      : dayLabel(data.dataThrough);
+  const syncedRel = relativeTime(data?.syncedAt);
+  const syncedAbs = absTime(data?.syncedAt);
+  const synced = syncedAbs ? (syncedRel ? `${syncedAbs} · ${syncedRel}` : syncedAbs) : syncedRel;
+
+  const onRefresh = async (): Promise<void> => {
+    if (refreshing) return;
+    setRefreshing(true);
+    try {
+      await refreshOrr();
+    } catch (e) {
+      toast.show(apiErrorMessage(e) ?? t('admin.orr.loadFailed', { defaultValue: "Couldn't reach the server." }), 'error');
+    } finally {
+      setRefreshing(false);
+      setTick((x) => x + 1);
+    }
+  };
 
   return (
     <div style={{ minHeight: '100%', background: '#f6f7f9', fontFamily: SANS }} className="p-4 sm:p-6 lg:p-8">
@@ -59,9 +83,7 @@ export default function Orr(): ReactNode {
               {t('admin.nav.orr', { defaultValue: 'ORR' })}
             </h1>
             <p className="mt-0.5 text-sm text-neutral-500">
-              {t('admin.orr.subtitle', { defaultValue: 'Zilo units delivered, returned and RTO.' })}
-              {loaded?.syncedAt &&
-                ` · ${t('admin.orr.copied', { defaultValue: 'copied {{when}}', when: dayTimeLabel(loaded.syncedAt) })}`}
+              {t('admin.orr.subtitle', { defaultValue: 'Zilo items delivered, RTO and RTV.' })}
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
@@ -89,8 +111,40 @@ export default function Orr(): ReactNode {
               {t('admin.orr.viewSheet', { defaultValue: 'View sheet' })}
             </a>
           )}
+          {loaded?.configured && (
+            <button
+              type="button"
+              onClick={onRefresh}
+              aria-busy={refreshing}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--color-primary)] px-4 py-2 text-sm font-semibold text-[var(--color-primary-foreground)] shadow-sm transition hover:opacity-90"
+            >
+              <RefreshCw size={15} className={refreshing ? 'animate-spin' : ''} />
+              {refreshing
+                ? t('admin.inventoryHealth.syncing', { defaultValue: 'Syncing…' })
+                : t('admin.inventoryHealth.refresh', { defaultValue: 'Refresh' })}
+            </button>
+          )}
           </div>
         </div>
+
+        {!(error && !data) && <div className="mb-4 flex items-center gap-2 text-xs">
+          <span
+            className={`inline-block h-2 w-2 rounded-full ${
+              loading || refreshing ? 'animate-pulse bg-amber-400' : data?.copyError || !through ? 'bg-amber-400' : 'bg-emerald-500'
+            }`}
+          />
+          <span className="text-neutral-500">
+            {loading
+              ? t('admin.salesKpis.loading', { defaultValue: 'Loading…' })
+              : !through
+                ? t('admin.orr.empty', { defaultValue: 'No Zilo orders copied yet.' })
+                : t('admin.salesKpis.dataThrough', {
+                    defaultValue: 'Data through {{through}} · imported {{when}}',
+                    through,
+                    when: synced ?? '—',
+                  })}
+          </span>
+        </div>}
 
         {error && !data ? (
           <div style={CARD_SHELL} className="text-sm text-neutral-600">
@@ -121,41 +175,28 @@ export default function Orr(): ReactNode {
                 {t('admin.orr.staleCopy', { defaultValue: '{{why}} Showing the last copy.', why: data.copyError })}
               </div>
             )}
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-              <Card label={t('admin.orr.orders', { defaultValue: 'Orders' })} value={fmt(data.orders)} accent="#64748b" />
-              <Card label={t('admin.orr.units', { defaultValue: 'Units' })} value={fmt(data.units)} accent="#64748b" />
-              <Card
-                label={t('admin.orr.delivered', { defaultValue: 'Delivered' })}
-                value={pctText(data.delivered, data)}
-                note={`${fmt(data.delivered)} ${t('admin.orr.unitsWord', { defaultValue: 'units' })}`}
-                accent="#16a34a"
-                spark={data.daily.map((d) => pct(d.delivered, d))}
-                dates={dates}
-              />
-              <Card
-                label={t('admin.orr.returned', { defaultValue: 'Returned' })}
-                value={pctText(data.returned, data)}
-                note={`${fmt(data.returned)} ${t('admin.orr.unitsWord', { defaultValue: 'units' })}`}
-                accent="#ea580c"
-                spark={data.daily.map((d) => pct(d.returned, d))}
-                dates={dates}
-              />
-              <Card
-                label={t('admin.orr.rto', { defaultValue: 'RTO' })}
-                value={pctText(data.rto, data)}
-                note={`${fmt(data.rto)} ${t('admin.orr.unitsWord', { defaultValue: 'units' })}`}
-                accent="#dc2626"
-                spark={data.daily.map((d) => pct(d.rto, d))}
-                dates={dates}
-              />
-              <Card label={t('admin.orr.gross', { defaultValue: 'Sales value' })} value={rupees(data.grossValue)} accent="#2563eb" />
-              <Card label={t('admin.orr.deliveredValue', { defaultValue: 'Delivered value' })} value={rupees(data.deliveredValue)} accent="#16a34a" />
-              <Card label={t('admin.orr.lostValue', { defaultValue: 'Lost to returns & RTO' })} value={rupees(data.lostValue)} accent="#dc2626" />
+            <div className="flex flex-col gap-7">
+              {(['sales', 'fulfilment'] as const).map((bucket) => (
+                <section key={bucket}>
+                  <h2 className="mb-2.5 text-xs font-bold uppercase tracking-wider text-neutral-400">
+                    {bucket === 'sales'
+                      ? t('admin.orr.salesSection', { defaultValue: 'Sales' })
+                      : t('admin.orr.fulfilmentSection', { defaultValue: 'Fulfilment' })}
+                  </h2>
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 lg:gap-[18px]">
+                    {data.metrics
+                      .filter((m) => m.bucket === bucket)
+                      .map((m) => (
+                        <SalesCard key={m.key} metric={m} accent={BUCKET_ACCENT[bucket]} headlineLabel={rangeLabel(data.from!, data.to!)} />
+                      ))}
+                  </div>
+                </section>
+              ))}
             </div>
 
             {data.noStatus > 0 && (
               <p className="mt-2 text-xs text-neutral-500">
-                {t('admin.orr.noStatus', { defaultValue: 'Units with no status yet: {{n}} (not in the rates).', n: fmt(data.noStatus) })}
+                {t('admin.orr.noStatus', { defaultValue: 'Items with no status yet: {{n}} (not in the rates).', n: fmt(data.noStatus) })}
               </p>
             )}
             <div className="mt-5 grid grid-cols-1 gap-3 lg:grid-cols-2">
@@ -166,15 +207,15 @@ export default function Orr(): ReactNode {
             {data.topReturned.length > 0 && (
               <div style={CARD_SHELL} className="mt-3">
                 <h2 className="mb-3 text-xs font-bold uppercase tracking-wider text-neutral-500">
-                  {t('admin.orr.topReturned', { defaultValue: 'Most returned products' })}
+                  {t('admin.orr.topReturned', { defaultValue: 'Most RTO + RTV products' })}
                 </h2>
                 <table className="w-full text-sm">
                   <thead className="text-left text-xs text-neutral-400">
                     <tr>
                       <th className="pb-2 font-semibold">{t('admin.orr.product', { defaultValue: 'Product' })}</th>
-                      <th className="pb-2 text-right font-semibold">{t('admin.orr.units', { defaultValue: 'Units' })}</th>
-                      <th className="pb-2 text-right font-semibold">{t('admin.orr.returned', { defaultValue: 'Returned' })}</th>
+                      <th className="pb-2 text-right font-semibold">{t('admin.orr.items', { defaultValue: 'Items' })}</th>
                       <th className="pb-2 text-right font-semibold">{t('admin.orr.rto', { defaultValue: 'RTO' })}</th>
+                      <th className="pb-2 text-right font-semibold">{t('admin.orr.rtv', { defaultValue: 'RTV' })}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -182,8 +223,8 @@ export default function Orr(): ReactNode {
                       <tr key={p.name} className="border-t border-neutral-100">
                         <td className="py-1.5 pr-3 text-neutral-800">{p.name}</td>
                         <td className="py-1.5 text-right tabular-nums">{fmt(p.units)}</td>
-                        <td className="py-1.5 text-right tabular-nums">{fmt(p.returned)}</td>
                         <td className="py-1.5 text-right tabular-nums">{fmt(p.rto)}</td>
+                        <td className="py-1.5 text-right tabular-nums">{fmt(p.returned)}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -197,40 +238,6 @@ export default function Orr(): ReactNode {
   );
 }
 
-function Card({
-  label,
-  value,
-  note,
-  accent,
-  spark,
-  dates,
-}: {
-  label: string;
-  value: string;
-  note?: string;
-  accent: string;
-  spark?: number[];
-  dates?: string[];
-}): ReactNode {
-  return (
-    <div style={{ ...CARD_SHELL, display: 'flex', flexDirection: 'column' }}>
-      <div className="mb-3 flex items-center gap-2.5">
-        <span style={{ width: 7, height: 7, borderRadius: 2, background: accent }} />
-        <span className="truncate text-xs font-bold uppercase tracking-wider text-neutral-500">{label}</span>
-      </div>
-      <div style={{ fontFamily: DISPLAY, fontSize: 30, lineHeight: 1, fontWeight: 600, color: '#11151f' }} className="tabular-nums">
-        {value}
-      </div>
-      {note && <div className="mt-1.5 text-xs font-semibold text-neutral-400">{note}</div>}
-      {spark && dates && (
-        <div className="mt-3">
-          <Sparkline data={spark} dates={dates} accent={accent} unit="%" />
-        </div>
-      )}
-    </div>
-  );
-}
-
 function RateTable({ title, rows }: { title: string; rows: OrrRow[] }): ReactNode {
   const { t } = useTranslation();
   return (
@@ -240,10 +247,10 @@ function RateTable({ title, rows }: { title: string; rows: OrrRow[] }): ReactNod
         <thead className="text-left text-xs text-neutral-400">
           <tr>
             <th className="pb-2 font-semibold" />
-            <th className="pb-2 text-right font-semibold">{t('admin.orr.units', { defaultValue: 'Units' })}</th>
+            <th className="pb-2 text-right font-semibold">{t('admin.orr.items', { defaultValue: 'Items' })}</th>
             <th className="pb-2 text-right font-semibold">{t('admin.orr.delivered', { defaultValue: 'Delivered' })}</th>
-            <th className="pb-2 text-right font-semibold">{t('admin.orr.returned', { defaultValue: 'Returned' })}</th>
             <th className="pb-2 text-right font-semibold">{t('admin.orr.rto', { defaultValue: 'RTO' })}</th>
+            <th className="pb-2 text-right font-semibold">{t('admin.orr.rtv', { defaultValue: 'RTV' })}</th>
           </tr>
         </thead>
         <tbody>
@@ -252,8 +259,8 @@ function RateTable({ title, rows }: { title: string; rows: OrrRow[] }): ReactNod
               <td className="py-1.5 pr-3 text-neutral-800">{r.name}</td>
               <td className="py-1.5 text-right tabular-nums">{fmt(r.units)}</td>
               <td className="py-1.5 text-right tabular-nums">{pctText(r.delivered, r)}</td>
-              <td className="py-1.5 text-right tabular-nums">{pctText(r.returned, r)}</td>
               <td className="py-1.5 text-right tabular-nums">{pctText(r.rto, r)}</td>
+              <td className="py-1.5 text-right tabular-nums">{pctText(r.returned, r)}</td>
             </tr>
           ))}
         </tbody>
