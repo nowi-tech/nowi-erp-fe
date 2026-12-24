@@ -267,6 +267,10 @@ export interface OrrSummary extends OrrCounts {
   sheetUrl: string | null;
   /** When our copy was last refreshed from the sheet; null = never. */
   syncedAt: string | null;
+  /** Why the last copy failed; null = it worked. */
+  copyError: string | null;
+  /** Units with a blank or unknown status. */
+  noStatus: number;
   from: string | null;
   to: string | null;
   orders: number;

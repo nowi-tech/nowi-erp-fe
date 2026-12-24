@@ -22,11 +22,15 @@ export default function Orr(): ReactNode {
     setError(null);
     getOrr()
       .then((d) => !cancelled && setData(d))
-      .catch((e) => !cancelled && setError(apiErrorMessage(e) ?? "Couldn't reach the server."));
+      .catch(
+        (e) =>
+          !cancelled &&
+          setError(apiErrorMessage(e) ?? t('admin.orr.loadFailed', { defaultValue: "Couldn't reach the server." })),
+      );
     return () => {
       cancelled = true;
     };
-  }, [tick]);
+  }, [tick, t]);
 
   const range = data?.from && data.to ? `${fmtDate(data.from)} – ${fmtDate(data.to)}` : null;
   const dates = data?.daily.map((d) => d.date) ?? [];
@@ -74,12 +78,18 @@ export default function Orr(): ReactNode {
           </div>
         ) : data.units === 0 ? (
           <div style={CARD_SHELL} className="text-sm text-neutral-600">
-            {data.configured
-              ? t('admin.orr.empty', { defaultValue: 'No Zilo orders copied yet.' })
-              : t('admin.orr.notConnected', { defaultValue: 'The Zilo sheet is not connected yet.' })}
+            {data.copyError ??
+              (data.configured
+                ? t('admin.orr.empty', { defaultValue: 'No Zilo orders copied yet.' })
+                : t('admin.orr.notConnected', { defaultValue: 'The Zilo sheet is not connected yet.' }))}
           </div>
         ) : (
           <>
+            {data.copyError && (
+              <div className="mb-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">
+                {t('admin.orr.staleCopy', { defaultValue: '{{why}} Showing the last copy.', why: data.copyError })}
+              </div>
+            )}
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
               <Card label={t('admin.orr.orders', { defaultValue: 'Orders' })} value={fmt(data.orders)} accent="#64748b" />
               <Card label={t('admin.orr.units', { defaultValue: 'Units' })} value={fmt(data.units)} accent="#64748b" />
@@ -112,6 +122,11 @@ export default function Orr(): ReactNode {
               <Card label={t('admin.orr.lostValue', { defaultValue: 'Lost to returns & RTO' })} value={rupees(data.lostValue)} accent="#dc2626" />
             </div>
 
+            {data.noStatus > 0 && (
+              <p className="mt-2 text-xs text-neutral-500">
+                {t('admin.orr.noStatus', { defaultValue: 'Units with no status yet: {{n}} (not in the rates).', n: fmt(data.noStatus) })}
+              </p>
+            )}
             <div className="mt-5 grid grid-cols-1 gap-3 lg:grid-cols-2">
               <RateTable title={t('admin.orr.byArticleType', { defaultValue: 'By article type' })} rows={data.byArticleType} />
               <RateTable title={t('admin.orr.byDarkstore', { defaultValue: 'By darkstore' })} rows={data.byDarkstore} />
