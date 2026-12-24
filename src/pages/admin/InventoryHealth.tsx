@@ -16,7 +16,7 @@ import {
   FilterRailField,
   RAIL_SELECT_CLASS,
 } from '@/components/ui/filter-rail';
-import { todayISO } from '@/lib/date';
+import { absTime, relativeTime, todayISO } from '@/lib/date';
 import { useDebounced } from '@/lib/useDebounced';
 import { useAuth } from '@/context/auth';
 import { ADMIN_ROLES, APPROVER_ROLES, FABRIC_MAP_ROLES, hasAnyRole, PRODUCTION_BOARD_READ_ROLES, PRODUCTION_WRITE_ROLES, STYLE_DISABLE_ROLES } from '@/lib/userRoles';
@@ -149,35 +149,6 @@ function daysAgoISO(n: number): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
-
-/** Absolute IST clock label for the last sync — mirrors SalesKpis absTime(). */
-function absTime(iso: string | null | undefined): string | null {
-  if (!iso) return null;
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return null;
-  const date = d.toLocaleDateString('en-GB', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short' });
-  const time = d.toLocaleTimeString('en-US', {
-    timeZone: 'Asia/Kolkata',
-    hour: 'numeric',
-    minute: '2-digit',
-    hour12: true,
-  });
-  return `${date}, ${time}`;
-}
-
-/** "5 min ago" relative label — mirrors SalesKpis relativeTime(). */
-function relativeTime(iso: string | null | undefined): string | null {
-  if (!iso) return null;
-  const then = new Date(iso).getTime();
-  if (Number.isNaN(then)) return null;
-  const secs = Math.max(0, Math.round((Date.now() - then) / 1000));
-  if (secs < 60) return 'just now';
-  const mins = Math.round(secs / 60);
-  if (mins < 60) return `${mins} min ago`;
-  const hrs = Math.round(mins / 60);
-  if (hrs < 24) return `${hrs}h ago`;
-  return `${Math.round(hrs / 24)}d ago`;
-}
 
 /** Amber banner shown while a manual/background sync runs — an EasyEcom report
  *  takes a few minutes, so reassure the user it's working. Mirrors SalesKpis. */

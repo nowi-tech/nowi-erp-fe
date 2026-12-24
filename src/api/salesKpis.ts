@@ -281,9 +281,16 @@ export interface OrrSummary extends OrrCounts {
   deliveredValue: number;
   lostValue: number;
   daily: (OrrCounts & { date: string })[];
+  /** The cards, in Sales KPIs' shape. */
+  metrics: SalesMetric[];
   byArticleType: OrrRow[];
   byDarkstore: OrrRow[];
   topReturned: OrrRow[];
+}
+
+/** Copies Zilo's sheet now; resolves once the copy is saved. */
+export function refreshOrr(): Promise<void> {
+  return apiClient.post('/api/sales-kpis/orr/refresh').then(() => undefined);
 }
 
 /** Zilo's sales by order date, from the server's daily copy. No range = the last day with orders. */
