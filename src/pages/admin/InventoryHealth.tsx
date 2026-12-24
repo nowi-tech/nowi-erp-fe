@@ -19,9 +19,10 @@ import {
 import { todayISO } from '@/lib/date';
 import { useDebounced } from '@/lib/useDebounced';
 import { useAuth } from '@/context/auth';
-import { ADMIN_ROLES, APPROVER_ROLES, hasAnyRole, PRODUCTION_BOARD_READ_ROLES, PRODUCTION_WRITE_ROLES, STYLE_DISABLE_ROLES } from '@/lib/userRoles';
+import { ADMIN_ROLES, APPROVER_ROLES, FABRIC_MAP_ROLES, hasAnyRole, PRODUCTION_BOARD_READ_ROLES, PRODUCTION_WRITE_ROLES, STYLE_DISABLE_ROLES } from '@/lib/userRoles';
 import { isHttpUrl } from '@/lib/utils';
 import CreateFromListingDialog from '@/components/admin/CreateFromListingDialog';
+import FabricMapDialog, { type FabricMapTarget } from '@/components/admin/FabricMapDialog';
 import { useSignedUrls } from '@/hooks/useSignedUrls';
 import { HoverThumbnail } from '@/components/dashboard/StylesInFlightTable';
 import { CARD_SHELL, Sparkline as TrendChart } from '@/components/admin/kpiPrimitives';
@@ -268,6 +269,8 @@ export default function InventoryHealth(): ReactNode {
   const canPause = hasAnyRole(user, ADMIN_ROLES);
   // The Myntra upload endpoints are admin-only.
   const canUpload = hasAnyRole(user, ['admin']);
+  // Mirrors the server's refresh-all roles.
+  const canRefresh = hasAnyRole(user, ['admin', 'viewer']);
   const [detailFor, setDetailFor] = useState<InventoryStyle | null>(null);
   // The panel opens on the page's channel, or on the channel whose sales were clicked.
   const [panelChannel, setPanelChannel] = useState<SalesChannel>('all');
@@ -297,6 +300,10 @@ export default function InventoryHealth(): ReactNode {
   };
   const canSeePipeline = hasAnyRole(user, PRODUCTION_BOARD_READ_ROLES);
   const [createFor, setCreateFor] = useState<InventoryStyle | null>(null);
+  const canMapFabric = hasAnyRole(user, FABRIC_MAP_ROLES);
+  const [mapFor, setMapFor] = useState<FabricMapTarget | null>(null);
+  const openFabricMap = (s: InventoryStyle): void =>
+    setMapFor({ styleKey: s.styleKey, name: s.name ?? s.styleKey, fabric: s.fabric ?? null });
   // Adding remarks is a production action; the page itself is open to every production reader.
   const canProduce = hasAnyRole(user, PRODUCTION_WRITE_ROLES);
   // Pending disable/enable or pause/resume for one style.
@@ -403,6 +410,25 @@ export default function InventoryHealth(): ReactNode {
         setTotal(d.total);
       })
       .catch(() => {});
+  };
+  // A fabric save updates only the mapped product's cards (relive versions share it), so the scroll stays put.
+  const refreshFabric = (styleKey: string): void => {
+    getInventoryHealth({
+      from: windowActive ? dateFrom : undefined,
+      to: windowActive ? dateTo : undefined,
+      limit: 20,
+      inventory,
+      channel,
+      // The map is saved under the base code, so search that to catch every version.
+      search: styleKey.replace(/\(\d+\)$/, ''),
+      includeHidden: true,
+    })
+      .then((d) => {
+        const fresh = new Map(d.styles.map((r) => [r.styleKey, r.fabric]));
+        if (!fresh.has(styleKey)) return setReloadTick((n) => n + 1);
+        setStyles((prev) => prev.map((r) => (fresh.has(r.styleKey) ? { ...r, fabric: fresh.get(r.styleKey) } : r)));
+      })
+      .catch(() => setReloadTick((n) => n + 1));
   };
   const searching = debouncedSearch.trim() !== '';
 
@@ -652,17 +678,19 @@ export default function InventoryHealth(): ReactNode {
                 <MyntraUploadButton kind="returns" onDone={() => setReloadTick((x) => x + 1)} />
               </>
             )}
-            <button
-              type="button"
-              onClick={onRefresh}
-              aria-busy={refreshing}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--color-primary)] px-4 py-2 text-sm font-semibold text-[var(--color-primary-foreground)] shadow-sm transition hover:opacity-90"
-            >
-              <RefreshCw size={15} className={refreshing ? 'animate-spin' : ''} />
-              {refreshing
-                ? t('admin.inventoryHealth.syncing', { defaultValue: 'Syncing…' })
-                : t('admin.inventoryHealth.refresh', { defaultValue: 'Refresh' })}
-            </button>
+            {canRefresh && (
+              <button
+                type="button"
+                onClick={onRefresh}
+                aria-busy={refreshing}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--color-primary)] px-4 py-2 text-sm font-semibold text-[var(--color-primary-foreground)] shadow-sm transition hover:opacity-90"
+              >
+                <RefreshCw size={15} className={refreshing ? 'animate-spin' : ''} />
+                {refreshing
+                  ? t('admin.inventoryHealth.syncing', { defaultValue: 'Syncing…' })
+                  : t('admin.inventoryHealth.refresh', { defaultValue: 'Refresh' })}
+              </button>
+            )}
           </div>
         </div>
 
@@ -844,6 +872,7 @@ export default function InventoryHealth(): ReactNode {
                         dimPaused={filter !== 'paused'}
                         onRequestPause={(styleKey, next) => setConfirmFlag({ flag: 'paused', keys: [styleKey], next })}
                         onCreateErp={() => setCreateFor(style)}
+                        onMapFabric={canMapFabric ? () => openFabricMap(style) : undefined}
                         onRequestDiscontinue={(styleKey, next) => setConfirmFlag({ flag: 'discontinued', keys: [styleKey], next })}
                         days={days}
                         onOpenDetails={(ch) => showDetail(style, ch)}
@@ -915,6 +944,15 @@ export default function InventoryHealth(): ReactNode {
           setReloadTick((n) => n + 1);
         }}
       />
+      <FabricMapDialog
+        target={mapFor}
+        onClose={() => setMapFor(null)}
+        onSaved={() => {
+          if (mapFor) refreshFabric(mapFor.styleKey);
+          setMapFor(null);
+          toast.show(t('admin.inventoryHealth.fabricMap.saved', { defaultValue: 'Fabric saved' }), 'success');
+        }}
+      />
       <StyleDetailPanel
         style={detailFor}
         from={dateFrom}
@@ -926,6 +964,15 @@ export default function InventoryHealth(): ReactNode {
         onOpenStylePage={(id) => openStyle(id)}
         onOpenFamily={(m) => void openFamilyMember(m)}
         canRemark={canProduce}
+        // The panel sits above dialogs, so it closes first.
+        onEditFabric={
+          canMapFabric && detailFor
+            ? () => {
+                openFabricMap(detailFor);
+                showDetail(null);
+              }
+            : undefined
+        }
       />
       <FlagConfirmDialog
         pending={confirmFlag}
@@ -1047,6 +1094,7 @@ function StyleGroup({
   dimPaused,
   onRequestPause,
   onCreateErp,
+  onMapFabric,
   onRequestDiscontinue,
   onOpenDetails,
   onOpenPipeline,
@@ -1065,6 +1113,8 @@ function StyleGroup({
   dimPaused: boolean;
   onRequestPause: (styleKey: string, next: boolean) => void;
   onCreateErp: () => void;
+  /** Opens the Map fabric dialog; absent without the right to map. */
+  onMapFabric?: () => void;
   onRequestDiscontinue: (styleKey: string, next: boolean) => void;
   /** Opens the side panel, on one channel when its sales were clicked. */
   onOpenDetails: (channel?: SalesChannel) => void;
@@ -1139,11 +1189,16 @@ function StyleGroup({
                 </button>
               );
             })()}
-            {style.fabric?.check && <FabricPill state={style.fabric.check.state} />}
+            {style.fabric && <FabricPill state={style.fabric.check?.state ?? 'enough'} />}
             <ChannelChips links={style.marketplaceLinks} />
           </div>
         </div>
         <div className="flex flex-wrap gap-2">
+          {style.fabric === null && onMapFabric && (
+            <button type="button" onClick={onMapFabric} className={`${CARD_BTN} border-neutral-300 text-neutral-900`}>
+              {t('admin.inventoryHealth.fabricMap.button', { defaultValue: 'Map fabric' })}
+            </button>
+          )}
           {canCreateErp && !linked && !style.superseded && (
             <button type="button" onClick={onCreateErp} className={`${CARD_BTN} border-neutral-300 text-neutral-900`}>
               {t('admin.inventoryHealth.createErp.button', { defaultValue: 'Create in ERP' })}

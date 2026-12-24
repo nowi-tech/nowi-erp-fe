@@ -27,6 +27,7 @@ import {
   PRODUCTION_BOARD_READ_ROLES,
   PRODUCTION_READ_ROLES,
   PO_WRITE_ROLES,
+  SALES_STOCK_READ_ROLES,
 } from './lib/userRoles';
 import { FACTORY_MODE } from './lib/instance';
 import type { UserRole } from './api/types';
@@ -271,6 +272,8 @@ function App() {
                     'warehouse_manager',
                     // Reaches ONLY the production board child, to set fabric status.
                     'fabric_manager',
+                    // Reaches ONLY Sales & Stock.
+                    'cataloguer',
                   ]}
                 >
                   <S>
@@ -318,7 +321,7 @@ function App() {
               <Route
                 path="analytics/inventory-health"
                 element={
-                  <ProtectedRoute allowedRoles={[...PRODUCTION_READ_ROLES]}>
+                  <ProtectedRoute allowedRoles={[...SALES_STOCK_READ_ROLES]}>
                     <S>
                       <InventoryHealth />
                     </S>

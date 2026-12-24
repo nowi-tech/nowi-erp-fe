@@ -67,6 +67,10 @@ export interface StyleRemark {
 }
 
 export interface StyleFabric {
+  /** `lot` = its last lot that recorded fabric; `map` = set by hand here. */
+  source: 'lot' | 'map';
+  fabricId: number;
+  fabricColourId: number;
   fabricName: string;
   colourName: string;
   unit: string | null;
@@ -132,7 +136,7 @@ export interface InventoryStyle {
   isNew: boolean;
   sizes: InventorySize[];
   returns?: ReturnCounts;
-  /** Page rows only: null = no lot with fabric + estimate on record. */
+  /** Page rows only: null = no lot with fabric and no fabric set by hand. */
   fabric?: StyleFabric | null;
   latestRemark?: StyleRemark | null;
   /** Units and revenue per channel; cancelled lines left out. */

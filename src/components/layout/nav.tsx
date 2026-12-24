@@ -25,6 +25,7 @@ import {
   DISPATCH_VIEW_ROLES,
   PRODUCTION_BOARD_READ_ROLES,
   PRODUCTION_READ_ROLES,
+  SALES_STOCK_READ_ROLES,
 } from '@/lib/userRoles';
 import { FACTORY_MODE, HIDDEN_PATHS, HIDDEN_SECTIONS } from '@/lib/instance';
 import type { UserRole } from '@/api/types';
@@ -77,7 +78,7 @@ export const NAV_SECTIONS: NavSection[] = [
   {
     id: 'inventoryHealth',
     items: [
-      { to: '/admin/analytics/inventory-health', icon: <HeartPulse size={18} />, labelKey: 'admin.nav.salesStock', subLabelKey: 'admin.nav.salesStockFormer', roles: [...PRODUCTION_READ_ROLES] },
+      { to: '/admin/analytics/inventory-health', icon: <HeartPulse size={18} />, labelKey: 'admin.nav.salesStock', subLabelKey: 'admin.nav.salesStockFormer', roles: [...SALES_STOCK_READ_ROLES] },
     ],
   },
   {

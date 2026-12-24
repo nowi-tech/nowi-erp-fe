@@ -226,7 +226,8 @@ export const STYLE_VIEW_ROLES: readonly UserRole[] = [
 ];
 
 /**
- * Who may READ the Production board + the Inventory Health forecast feeding it.
+ * Who may READ the Production board + the Inventory Health forecast feeding it
+ * (Sales & Stock adds `cataloguer`, see SALES_STOCK_READ_ROLES).
  * Mirrors the BE `PRODUCTION_READ_ROLES` — the write set plus the read-only
  * office role.
  */
@@ -234,6 +235,12 @@ export const PRODUCTION_READ_ROLES: readonly UserRole[] = [
   ...PRODUCTION_WRITE_ROLES,
   'viewer',
 ];
+
+/** Mirrors the BE `SALES_STOCK_READ_ROLES`: who may open Sales & Stock. */
+export const SALES_STOCK_READ_ROLES: readonly UserRole[] = [...PRODUCTION_READ_ROLES, 'cataloguer'];
+
+/** Mirrors the BE `FABRIC_MAP_ROLES`: who may set a product's fabric on Sales & Stock. */
+export const FABRIC_MAP_ROLES: readonly UserRole[] = [...PRODUCTION_WRITE_ROLES, 'cataloguer'];
 
 /** Returns → Alteration — mirrors the BE `ALTERATION_WRITE_ROLES` / `ALTERATION_READ_ROLES`. */
 export const ALTERATION_WRITE_ROLES: readonly UserRole[] = [
