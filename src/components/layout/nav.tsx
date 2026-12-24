@@ -117,6 +117,7 @@ export const NAV_SECTIONS: NavSection[] = [
     items: [
       { to: '/admin/sales-kpis', icon: <TrendingUp size={18} />, labelKey: 'admin.nav.salesKpis', roles: ['admin', 'viewer'] },
       { to: '/admin/analytics/fulfilment', icon: <LineChart size={18} />, labelKey: 'admin.nav.analyticsFulfilment', roles: ['admin', 'viewer'] },
+      { to: '/admin/analytics/orr', icon: <Undo2 size={18} />, labelKey: 'admin.nav.orr', roles: ['admin', 'viewer'] },
     ],
   },
   {

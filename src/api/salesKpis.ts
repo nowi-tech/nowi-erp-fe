@@ -251,3 +251,33 @@ export function uploadReturnsCsv(csv: string): Promise<ReturnsUploadResult> {
     })
     .then((res) => res.data);
 }
+
+/** Units by how they ended on Zilo: delivered, returned, or sent back before delivery (RTO). */
+export interface OrrCounts {
+  units: number;
+  delivered: number;
+  returned: number;
+  rto: number;
+}
+export interface OrrRow extends OrrCounts {
+  name: string;
+}
+export interface OrrSummary extends OrrCounts {
+  configured: boolean;
+  sheetUrl: string | null;
+  from: string | null;
+  to: string | null;
+  orders: number;
+  grossValue: number;
+  deliveredValue: number;
+  lostValue: number;
+  daily: (OrrCounts & { date: string })[];
+  byArticleType: OrrRow[];
+  byDarkstore: OrrRow[];
+  topReturned: OrrRow[];
+}
+
+/** Zilo's sales sheet, summed up by the server (kept 10 minutes there). */
+export function getOrr(): Promise<OrrSummary> {
+  return apiClient.get<OrrSummary>('/api/sales-kpis/orr').then((res) => res.data);
+}

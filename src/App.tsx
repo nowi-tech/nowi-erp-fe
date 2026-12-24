@@ -41,6 +41,7 @@ const Dispatches = lazy(() => import('./pages/admin/Dispatches'));
 const DispatchDetail = lazy(() => import('./pages/admin/DispatchDetail'));
 const Warehouses = lazy(() => import('./pages/admin/Warehouses'));
 const SalesKpis = lazy(() => import('./pages/admin/SalesKpis'));
+const Orr = lazy(() => import('./pages/admin/Orr'));
 const InventoryHealth = lazy(() => import('./pages/admin/InventoryHealth'));
 const Production = lazy(() => import('./pages/admin/Production'));
 const ProductionLotDetail = lazy(() => import('./pages/admin/ProductionLotDetail'));
@@ -392,6 +393,16 @@ function App() {
                         titleDefault="Fulfilment"
                         subtitleDefault="Dispatch, cancellations & returns."
                       />
+                    </S>
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="analytics/orr"
+                element={
+                  <ProtectedRoute allowedRoles={['admin', 'viewer']}>
+                    <S>
+                      <Orr />
                     </S>
                   </ProtectedRoute>
                 }
