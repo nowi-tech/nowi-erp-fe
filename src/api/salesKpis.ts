@@ -271,8 +271,11 @@ export interface OrrSummary extends OrrCounts {
   copyError: string | null;
   /** Units with a blank or unknown status. */
   noStatus: number;
+  /** The order-date range shown. */
   from: string | null;
   to: string | null;
+  /** Last order date in the copy. */
+  dataThrough: string | null;
   orders: number;
   grossValue: number;
   deliveredValue: number;
@@ -283,7 +286,9 @@ export interface OrrSummary extends OrrCounts {
   topReturned: OrrRow[];
 }
 
-/** Zilo's sales sheet, from the server's daily copy. */
-export function getOrr(): Promise<OrrSummary> {
-  return apiClient.get<OrrSummary>('/api/sales-kpis/orr').then((res) => res.data);
+/** Zilo's sales by order date, from the server's daily copy. No range = the last day with orders. */
+export function getOrr(from?: string, to?: string): Promise<OrrSummary> {
+  return apiClient
+    .get<OrrSummary>('/api/sales-kpis/orr', { params: from && to ? { from, to } : {} })
+    .then((res) => res.data);
 }

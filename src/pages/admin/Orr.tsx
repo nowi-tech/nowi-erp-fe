@@ -4,8 +4,10 @@ import { ExternalLink } from 'lucide-react';
 import { Skeleton } from '@/components/ui/skeleton';
 import { apiErrorMessage } from '@/api/apiClient';
 import { getOrr, type OrrCounts, type OrrRow, type OrrSummary } from '@/api/salesKpis';
-import { dayTimeLabel } from '@/lib/date';
-import { CARD_SHELL, DISPLAY, SANS, Sparkline, fmt, fmtDate } from '@/components/admin/kpiPrimitives';
+import { dayTimeLabel, todayISO } from '@/lib/date';
+import { setPickedRange, usePickedRange } from '@/lib/salesRange';
+import { DateRangePicker } from '@/components/ui/DateRangePicker';
+import { CARD_SHELL, DISPLAY, SANS, Sparkline, fmt } from '@/components/admin/kpiPrimitives';
 
 const pct = (part: number, c: OrrCounts) => (c.units ? (part / c.units) * 100 : 0);
 const pctText = (part: number, c: OrrCounts) => `${fmt(pct(part, c))}%`;
@@ -16,12 +18,23 @@ export default function Orr(): ReactNode {
   const [data, setData] = useState<OrrSummary | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [tick, setTick] = useState(0);
+  // Shared with Sales KPIs and Fulfilment; empty until picked = the last day with orders.
+  const shared = usePickedRange();
+  const [from, setFrom] = useState(shared.from);
+  const [to, setTo] = useState(shared.to);
 
   useEffect(() => {
     let cancelled = false;
     setError(null);
-    getOrr()
-      .then((d) => !cancelled && setData(d))
+    getOrr(from || undefined, to || undefined)
+      .then((d) => {
+        if (cancelled) return;
+        setData(d);
+        if ((!from || !to) && d.from && d.to) {
+          setFrom(d.from);
+          setTo(d.to);
+        }
+      })
       .catch(
         (e) =>
           !cancelled &&
@@ -30,9 +43,9 @@ export default function Orr(): ReactNode {
     return () => {
       cancelled = true;
     };
-  }, [tick, t]);
+    // from/to adopting the server's default re-runs this once; the answer is the same day.
+  }, [from, to, tick, t]);
 
-  const range = data?.from && data.to ? `${fmtDate(data.from)} – ${fmtDate(data.to)}` : null;
   const dates = data?.daily.map((d) => d.date) ?? [];
 
   return (
@@ -45,22 +58,36 @@ export default function Orr(): ReactNode {
             </h1>
             <p className="mt-0.5 text-sm text-neutral-500">
               {t('admin.orr.subtitle', { defaultValue: 'Zilo units delivered, returned and RTO.' })}
-              {range && ` · ${range}`}
               {data?.syncedAt &&
                 ` · ${t('admin.orr.copied', { defaultValue: 'copied {{when}}', when: dayTimeLabel(data.syncedAt) })}`}
             </p>
           </div>
+          <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+          {from && to && (
+            <DateRangePicker
+              from={from}
+              to={to}
+              maxDate={todayISO()}
+              label={t('dashboard.dateFilter.label', { defaultValue: 'Showing' })}
+              onApply={(f, t2) => {
+                setFrom(f);
+                setTo(t2);
+                setPickedRange(f, t2);
+              }}
+            />
+          )}
           {data?.sheetUrl && (
             <a
               href={data.sheetUrl}
               target="_blank"
               rel="noreferrer"
-              className="inline-flex items-center gap-1.5 self-start rounded-md border border-neutral-200 bg-white px-3 py-1.5 text-sm font-medium text-neutral-700 hover:bg-neutral-50 sm:self-auto"
+              className="inline-flex items-center gap-1.5 rounded-md border border-neutral-200 bg-white px-3 py-1.5 text-sm font-medium text-neutral-700 hover:bg-neutral-50 sm:self-auto"
             >
               <ExternalLink size={14} />
               {t('admin.orr.viewSheet', { defaultValue: 'View sheet' })}
             </a>
           )}
+          </div>
         </div>
 
         {error && !data ? (
@@ -79,9 +106,11 @@ export default function Orr(): ReactNode {
         ) : data.units === 0 ? (
           <div style={CARD_SHELL} className="text-sm text-neutral-600">
             {data.copyError ??
-              (data.configured
-                ? t('admin.orr.empty', { defaultValue: 'No Zilo orders copied yet.' })
-                : t('admin.orr.notConnected', { defaultValue: 'The Zilo sheet is not connected yet.' }))}
+              (data.syncedAt
+                ? t('admin.orr.noneInRange', { defaultValue: 'No Zilo orders in these dates.' })
+                : data.configured
+                  ? t('admin.orr.empty', { defaultValue: 'No Zilo orders copied yet.' })
+                  : t('admin.orr.notConnected', { defaultValue: 'The Zilo sheet is not connected yet.' }))}
           </div>
         ) : (
           <>
