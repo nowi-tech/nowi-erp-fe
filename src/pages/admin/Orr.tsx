@@ -15,7 +15,7 @@ const rupees = (n: number) => `₹${n.toLocaleString('en-IN', { maximumFractionD
 
 export default function Orr(): ReactNode {
   const { t } = useTranslation();
-  const [data, setData] = useState<OrrSummary | null>(null);
+  const [loaded, setLoaded] = useState<OrrSummary | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [tick, setTick] = useState(0);
   // Shared with Sales KPIs and Fulfilment; empty until picked = the last day with orders.
@@ -29,7 +29,7 @@ export default function Orr(): ReactNode {
     getOrr(from || undefined, to || undefined)
       .then((d) => {
         if (cancelled) return;
-        setData(d);
+        setLoaded(d);
         if ((!from || !to) && d.from && d.to) {
           setFrom(d.from);
           setTo(d.to);
@@ -46,6 +46,8 @@ export default function Orr(): ReactNode {
     // from/to adopting the server's default re-runs this once; the answer is the same day.
   }, [from, to, tick, t]);
 
+  // Figures for other dates are never shown under these: a new range waits on its own answer.
+  const data = loaded && (!from || (loaded.from === from && loaded.to === to)) ? loaded : null;
   const dates = data?.daily.map((d) => d.date) ?? [];
 
   return (
@@ -58,8 +60,8 @@ export default function Orr(): ReactNode {
             </h1>
             <p className="mt-0.5 text-sm text-neutral-500">
               {t('admin.orr.subtitle', { defaultValue: 'Zilo units delivered, returned and RTO.' })}
-              {data?.syncedAt &&
-                ` · ${t('admin.orr.copied', { defaultValue: 'copied {{when}}', when: dayTimeLabel(data.syncedAt) })}`}
+              {loaded?.syncedAt &&
+                ` · ${t('admin.orr.copied', { defaultValue: 'copied {{when}}', when: dayTimeLabel(loaded.syncedAt) })}`}
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
@@ -76,9 +78,9 @@ export default function Orr(): ReactNode {
               }}
             />
           )}
-          {data?.sheetUrl && (
+          {loaded?.sheetUrl && (
             <a
-              href={data.sheetUrl}
+              href={loaded.sheetUrl}
               target="_blank"
               rel="noreferrer"
               className="inline-flex items-center gap-1.5 rounded-md border border-neutral-200 bg-white px-3 py-1.5 text-sm font-medium text-neutral-700 hover:bg-neutral-50 sm:self-auto"
