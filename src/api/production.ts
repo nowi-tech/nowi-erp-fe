@@ -405,6 +405,11 @@ export function getFabricDefaults(params: {
   return apiClient.get('/api/production/fabric-defaults', { params: q }).then((r) => r.data);
 }
 
+/** Sets a Sales & Stock product's fabric by hand; a lot that records fabric still takes over. */
+export function setFabricMap(body: { styleKey: string; fabricColourId: number; perPiece: number }): Promise<{ ok: boolean }> {
+  return apiClient.put<{ ok: boolean }>('/api/production/fabric-map', body).then((r) => r.data);
+}
+
 /** Switch a Nowi-style lot between Low MOQ and Bulk. */
 export function setProductionType(id: number, productionType: ProductionType): Promise<ProductionBatch> {
   return apiClient

@@ -251,3 +251,44 @@ export function uploadReturnsCsv(csv: string): Promise<ReturnsUploadResult> {
     })
     .then((res) => res.data);
 }
+
+/** Units by how they ended on Zilo: delivered, returned, or sent back before delivery (RTO). */
+export interface OrrCounts {
+  units: number;
+  delivered: number;
+  returned: number;
+  rto: number;
+}
+export interface OrrRow extends OrrCounts {
+  name: string;
+}
+export interface OrrSummary extends OrrCounts {
+  configured: boolean;
+  sheetUrl: string | null;
+  /** When our copy was last refreshed from the sheet; null = never. */
+  syncedAt: string | null;
+  /** Why the last copy failed; null = it worked. */
+  copyError: string | null;
+  /** Units with a blank or unknown status. */
+  noStatus: number;
+  /** The order-date range shown. */
+  from: string | null;
+  to: string | null;
+  /** Last order date in the copy. */
+  dataThrough: string | null;
+  orders: number;
+  grossValue: number;
+  deliveredValue: number;
+  lostValue: number;
+  daily: (OrrCounts & { date: string })[];
+  byArticleType: OrrRow[];
+  byDarkstore: OrrRow[];
+  topReturned: OrrRow[];
+}
+
+/** Zilo's sales by order date, from the server's daily copy. No range = the last day with orders. */
+export function getOrr(from?: string, to?: string): Promise<OrrSummary> {
+  return apiClient
+    .get<OrrSummary>('/api/sales-kpis/orr', { params: from && to ? { from, to } : {} })
+    .then((res) => res.data);
+}

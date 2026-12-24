@@ -27,6 +27,7 @@ import {
   PRODUCTION_BOARD_READ_ROLES,
   PRODUCTION_READ_ROLES,
   PO_WRITE_ROLES,
+  SALES_STOCK_READ_ROLES,
 } from './lib/userRoles';
 import { FACTORY_MODE } from './lib/instance';
 import type { UserRole } from './api/types';
@@ -40,6 +41,7 @@ const Dispatches = lazy(() => import('./pages/admin/Dispatches'));
 const DispatchDetail = lazy(() => import('./pages/admin/DispatchDetail'));
 const Warehouses = lazy(() => import('./pages/admin/Warehouses'));
 const SalesKpis = lazy(() => import('./pages/admin/SalesKpis'));
+const Orr = lazy(() => import('./pages/admin/Orr'));
 const InventoryHealth = lazy(() => import('./pages/admin/InventoryHealth'));
 const Production = lazy(() => import('./pages/admin/Production'));
 const ProductionLotDetail = lazy(() => import('./pages/admin/ProductionLotDetail'));
@@ -271,6 +273,8 @@ function App() {
                     'warehouse_manager',
                     // Reaches ONLY the production board child, to set fabric status.
                     'fabric_manager',
+                    // Reaches ONLY Sales & Stock.
+                    'cataloguer',
                   ]}
                 >
                   <S>
@@ -318,7 +322,7 @@ function App() {
               <Route
                 path="analytics/inventory-health"
                 element={
-                  <ProtectedRoute allowedRoles={[...PRODUCTION_READ_ROLES]}>
+                  <ProtectedRoute allowedRoles={[...SALES_STOCK_READ_ROLES]}>
                     <S>
                       <InventoryHealth />
                     </S>
@@ -389,6 +393,16 @@ function App() {
                         titleDefault="Fulfilment"
                         subtitleDefault="Dispatch, cancellations & returns."
                       />
+                    </S>
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="analytics/orr"
+                element={
+                  <ProtectedRoute allowedRoles={['admin', 'viewer']}>
+                    <S>
+                      <Orr />
                     </S>
                   </ProtectedRoute>
                 }

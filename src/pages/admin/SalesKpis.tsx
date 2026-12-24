@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom';
 import { ArrowUpRight, Download, HeartPulse, Info } from 'lucide-react';
 import { Skeleton } from '@/components/ui/skeleton';
 import { DateRangePicker } from '@/components/ui/DateRangePicker';
+import { setPickedRange, usePickedRange } from '@/lib/salesRange';
 import CancellationSection from '@/components/admin/CancellationSection';
 import { FilterRail, FilterRailDivider, FilterRailField, RAIL_SELECT_CLASS } from '@/components/ui/filter-rail';
 import { dayLabel, dayTimeLabel, todayISO } from '@/lib/date';
@@ -134,8 +135,10 @@ export default function SalesKpis({
   const [delayedFailed, setDelayedFailed] = useState(false);
   const today = todayISO();
   // One range drives every section on the page; empty until the first load adopts the server's default (the last day with data).
-  const [from, setFrom] = useState('');
-  const [to, setTo] = useState('');
+  // A range picked on any of the three sales pages carries over.
+  const shared = usePickedRange();
+  const [from, setFrom] = useState(shared.from);
+  const [to, setTo] = useState(shared.to);
   // Real / virtual view — by the warehouse that shipped each line.
   const [inventory, setInventory] = useState<SalesInventoryView>('all');
   const [channel, setChannel] = useState<SalesChannel>('all');
@@ -225,6 +228,7 @@ export default function SalesKpis({
     if (data?.dataThrough && to === data.dataThrough) {
       if (from === to) setFrom('');
       setTo('');
+      setPickedRange('', '');
     }
     setChannel(c);
   };
@@ -290,6 +294,7 @@ export default function SalesKpis({
                   onApply={(f, t2) => {
                     setFrom(f);
                     setTo(t2);
+                    setPickedRange(f, t2);
                   }}
                 />
               </>

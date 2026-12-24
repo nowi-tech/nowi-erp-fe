@@ -35,6 +35,7 @@ export function StyleDetailPanel({
   onOpenStylePage,
   onOpenFamily,
   canRemark,
+  onEditFabric,
 }: {
   style: InventoryStyle | null;
   from: string;
@@ -50,6 +51,8 @@ export function StyleDetailPanel({
   onOpenFamily: (member: { id: number; styleId: string | null }) => void;
   /** Viewers read remarks; the production team writes them. */
   canRemark: boolean;
+  /** Edits a fabric set by hand; absent without the right to map. */
+  onEditFabric?: () => void;
 }): ReactNode {
   const { t } = useTranslation();
   const toast = useToast();
@@ -353,13 +356,17 @@ export function StyleDetailPanel({
               <div className="space-y-1 text-neutral-700">
                 <p className="font-semibold">
                   {fabric.fabricName} · {fabric.colourName}
-                  {fabric.check && <FabricPill state={fabric.check.state} className="ml-2" />}
+                  <FabricPill state={fabric.check?.state ?? 'enough'} className="ml-2" />
                 </p>
                 <p>
-                  {t('admin.inventoryHealth.panel.perPiece', {
-                    defaultValue: '{{n}} m per piece, from the last lot',
-                    n: fabric.perPiece,
-                  })}
+                  {fabric.source === 'map'
+                    ? t('admin.inventoryHealth.panel.perPieceMapped', { defaultValue: '{{n}} m per piece, set by hand', n: fabric.perPiece })
+                    : t('admin.inventoryHealth.panel.perPiece', { defaultValue: '{{n}} m per piece, from the last lot', n: fabric.perPiece })}
+                  {fabric.source === 'map' && onEditFabric && (
+                    <button type="button" onClick={() => leave(onEditFabric)} className="ml-2 font-semibold text-[var(--color-primary)] hover:underline">
+                      {t('common.edit', 'Edit')}
+                    </button>
+                  )}
                 </p>
                 {fabric.check ? (
                   <p>
