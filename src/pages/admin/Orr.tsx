@@ -4,6 +4,7 @@ import { ExternalLink } from 'lucide-react';
 import { Skeleton } from '@/components/ui/skeleton';
 import { apiErrorMessage } from '@/api/apiClient';
 import { getOrr, type OrrCounts, type OrrRow, type OrrSummary } from '@/api/salesKpis';
+import { dayTimeLabel } from '@/lib/date';
 import { CARD_SHELL, DISPLAY, SANS, Sparkline, fmt, fmtDate } from '@/components/admin/kpiPrimitives';
 
 const pct = (part: number, c: OrrCounts) => (c.units ? (part / c.units) * 100 : 0);
@@ -41,6 +42,8 @@ export default function Orr(): ReactNode {
             <p className="mt-0.5 text-sm text-neutral-500">
               {t('admin.orr.subtitle', { defaultValue: 'Zilo units delivered, returned and RTO.' })}
               {range && ` · ${range}`}
+              {data?.syncedAt &&
+                ` · ${t('admin.orr.copied', { defaultValue: 'copied {{when}}', when: dayTimeLabel(data.syncedAt) })}`}
             </p>
           </div>
           {data?.sheetUrl && (
@@ -69,13 +72,11 @@ export default function Orr(): ReactNode {
               <Skeleton key={i} className="h-28 w-full rounded-2xl" />
             ))}
           </div>
-        ) : !data.configured ? (
-          <div style={CARD_SHELL} className="text-sm text-neutral-600">
-            {t('admin.orr.notConnected', { defaultValue: 'The Zilo sheet is not connected yet.' })}
-          </div>
         ) : data.units === 0 ? (
           <div style={CARD_SHELL} className="text-sm text-neutral-600">
-            {t('admin.orr.empty', { defaultValue: 'The Zilo sheet has no orders yet.' })}
+            {data.configured
+              ? t('admin.orr.empty', { defaultValue: 'No Zilo orders copied yet.' })
+              : t('admin.orr.notConnected', { defaultValue: 'The Zilo sheet is not connected yet.' })}
           </div>
         ) : (
           <>

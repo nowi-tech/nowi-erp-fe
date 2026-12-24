@@ -265,6 +265,8 @@ export interface OrrRow extends OrrCounts {
 export interface OrrSummary extends OrrCounts {
   configured: boolean;
   sheetUrl: string | null;
+  /** When our copy was last refreshed from the sheet; null = never. */
+  syncedAt: string | null;
   from: string | null;
   to: string | null;
   orders: number;
@@ -277,7 +279,7 @@ export interface OrrSummary extends OrrCounts {
   topReturned: OrrRow[];
 }
 
-/** Zilo's sales sheet, summed up by the server (kept 10 minutes there). */
+/** Zilo's sales sheet, from the server's daily copy. */
 export function getOrr(): Promise<OrrSummary> {
   return apiClient.get<OrrSummary>('/api/sales-kpis/orr').then((res) => res.data);
 }
