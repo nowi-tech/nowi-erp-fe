@@ -413,6 +413,7 @@ export default function InventoryHealth(): ReactNode {
   };
   // A fabric save updates only the mapped product's cards (relive versions share it), so the scroll stays put.
   const refreshFabric = (styleKey: string): void => {
+    const my = reqRef.current;
     getInventoryHealth({
       from: windowActive ? dateFrom : undefined,
       to: windowActive ? dateTo : undefined,
@@ -424,11 +425,13 @@ export default function InventoryHealth(): ReactNode {
       includeHidden: true,
     })
       .then((d) => {
+        // The list reloaded meanwhile (new filter), so this view's answer would be stale.
+        if (reqRef.current !== my) return;
         const fresh = new Map(d.styles.map((r) => [r.styleKey, r.fabric]));
         if (!fresh.has(styleKey)) return setReloadTick((n) => n + 1);
         setStyles((prev) => prev.map((r) => (fresh.has(r.styleKey) ? { ...r, fabric: fresh.get(r.styleKey) } : r)));
       })
-      .catch(() => setReloadTick((n) => n + 1));
+      .catch(() => reqRef.current === my && setReloadTick((n) => n + 1));
   };
   const searching = debouncedSearch.trim() !== '';
 
